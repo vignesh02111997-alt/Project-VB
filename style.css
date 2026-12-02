@@ -1,0 +1,304 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  color: #eef6f8;
+  background: #071017;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 30%,
+    #12303a,
+    #071017 65%
+  );
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+button {
+  border: 1px solid #ffffff1c;
+  background: #ffffff12;
+  color: inherit;
+  border-radius: 16px;
+  padding: 12px 16px;
+  min-height: 44px;
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+#app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) 18px env(safe-area-inset-bottom);
+}
+
+header {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #9eb8bf;
+}
+
+header b {
+  letter-spacing: 0.18em;
+  color: #d9fbff;
+}
+
+header button {
+  padding: 7px 12px;
+  min-height: 34px;
+}
+
+#viewport {
+  flex: 1;
+  min-height: 0;
+}
+
+.screen {
+  display: none;
+  height: 100%;
+  padding: 16px 3vw;
+  overflow: auto;
+}
+
+.screen.active {
+  display: block;
+}
+
+.hero {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8vw;
+}
+
+.hero h1 {
+  font-size: clamp(26px, 4vw, 48px);
+  margin: 0 0 8px;
+}
+
+.hero p,
+.muted {
+  color: #91aeb6;
+}
+
+.quick,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.milo {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  border-radius: 44%;
+  background: linear-gradient(145deg, #65e1db, #187d93);
+  box-shadow:
+    0 0 60px #28c6d855,
+    inset 0 -18px 30px #06455255;
+  animation: float 4s ease-in-out infinite;
+}
+
+.miloLarge {
+  margin: 10px auto 28px;
+  width: 210px;
+  height: 210px;
+}
+
+.face {
+  position: absolute;
+  inset: 30% 16%;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.face i {
+  width: 22px;
+  height: 30px;
+  background: #06151b;
+  border-radius: 50%;
+  animation: blink 5s infinite;
+}
+
+.face span {
+  width: 100%;
+  text-align: center;
+  font-size: 34px;
+  color: #06151b;
+}
+
+.sleepy .face i {
+  height: 5px;
+  border-radius: 5px;
+}
+
+.thinking .face span {
+  transform: rotate(180deg);
+}
+
+h2 {
+  font-size: 32px;
+  margin: 12px 0 20px;
+}
+
+.card {
+  background: #ffffff0d;
+  border: 1px solid #ffffff16;
+  border-radius: 24px;
+  padding: 22px;
+  backdrop-filter: blur(12px);
+  max-width: 760px;
+}
+
+.center {
+  text-align: center;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.album {
+  font-size: 64px;
+  width: 100px;
+  height: 100px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #a16cff, #27c8c0);
+}
+
+audio {
+  max-width: 55vw;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.metrics div {
+  background: #ffffff0d;
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.metrics strong {
+  display: block;
+  font-size: 28px;
+}
+
+.metrics small {
+  color: #8faab0;
+}
+
+.warning {
+  color: #ffcc83;
+  margin-top: 20px;
+}
+
+.settings {
+  display: grid;
+  gap: 16px;
+}
+
+.settings label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+nav {
+  height: 76px;
+  display: flex;
+  justify-content: space-around;
+  gap: 5px;
+  padding-top: 10px;
+}
+
+nav button {
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+}
+
+nav small {
+  font-size: 10px;
+  color: #8daab1;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-9px) rotate(1deg);
+  }
+}
+
+@keyframes blink {
+  0%, 45%, 48%, 100% {
+    transform: scaleY(1);
+  }
+
+  46%, 47% {
+    transform: scaleY(0.08);
+  }
+}
+
+@media (max-height: 430px) {
+  header {
+    height: 38px;
+  }
+
+  .screen {
+    padding-top: 5px;
+  }
+
+  .milo {
+    width: 130px;
+    height: 130px;
+  }
+
+  .miloLarge {
+    width: 150px;
+    height: 150px;
+  }
+
+  .hero h1 {
+    font-size: 24px;
+  }
+
+  .metrics div {
+    padding: 12px;
+  }
+
+  nav {
+    height: 58px;
+  }
+}
