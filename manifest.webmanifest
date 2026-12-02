@@ -1,21 +1,31 @@
 {
-  "name": "KUV OS",
+  "name": "KUV OS - Car Infotainment",
   "short_name": "KUV OS",
-  "start_url": "./",
+  "description": "A lightweight car infotainment PWA for an iPhone mounted in a Mahindra KUV100.",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
   "background_color": "#071017",
   "theme_color": "#071017",
+  "lang": "en-IN",
+  "categories": [
+    "navigation",
+    "music",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
