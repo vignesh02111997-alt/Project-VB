@@ -15,6 +15,7 @@ function save() {
 
 function show(name) {
   active = name;
+  document.body.dataset.active = name;
 
   $$(".screen").forEach(screen => {
     screen.classList.toggle(
@@ -262,41 +263,571 @@ $("#speech").onchange = event => {
   save();
 };
 
-$("#reset").onclick = () => {
-  localStorage.removeItem("kuv");
-  location.reload();
-};
-
-$("#audioFile").onchange = event => {
-  const file = event.target.files[0];
-
-  if (!file) {
+$("#reset").onclick = async () => {
+  if (!confirm("Delete all saved songs and app data?")) {
     return;
   }
 
-  $("#track").textContent = file.name;
-  $("#audio").src = URL.createObjectURL(file);
+  localStorage.removeItem("kuv");
 
-  mood("excited");
-  speak("Music selected");
+  try {
+    await dbClear();
+  } catch (error) {
+    console.warn("Could not clear saved songs", error);
+  }
+
+  location.reload();
 };
 
-$("#play").onclick = () => {
-  const audio = $("#audio");
+/* ---------- Music library & player ----------
+   Songs you add are stored on this phone (IndexedDB), so the
+   playlist is still here after closing the app, even offline. */
 
-  if (!audio.src) {
-    alert("Choose a local audio file first");
+const DB_NAME = "kuv-os";
+const SONGS = "songs";
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(SONGS, {
+        keyPath: "id",
+        autoIncrement: true
+      });
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function dbRun(mode, work) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(SONGS, mode);
+    const request = work(tx.objectStore(SONGS));
+
+    tx.oncomplete = () => {
+      db.close();
+      resolve(request ? request.result : undefined);
+    };
+
+    tx.onerror = tx.onabort = () => {
+      db.close();
+      reject(tx.error);
+    };
+  }));
+}
+
+const dbAll = () => dbRun("readonly", store => store.getAll());
+const dbAdd = song => dbRun("readwrite", store => store.add(song));
+const dbDelete = id => dbRun("readwrite", store => store.delete(id));
+const dbClear = () => dbRun("readwrite", store => store.clear());
+
+const audio = $("#audio");
+
+let playlist = [];
+let current = -1;
+let currentUrl = null;
+let backStack = [];
+let seeking = false;
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return "0:00";
+  }
+
+  const whole = Math.floor(seconds);
+
+  return `${Math.floor(whole / 60)}:` +
+    `${String(whole % 60).padStart(2, "0")}`;
+}
+
+function songTitle(file) {
+  return file.name.replace(/\.[^.]+$/, "");
+}
+
+function isAudioFile(file) {
+  return (
+    file.type.startsWith("audio/") ||
+    /\.(mp3|m4a|aac|wav|flac|ogg|opus|aiff?)$/i.test(file.name)
+  );
+}
+
+function renderPlaylist() {
+  const list = $("#playlist");
+  list.textContent = "";
+
+  if (!playlist.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty muted";
+    empty.textContent = "No songs saved yet";
+    list.append(empty);
+    return;
+  }
+
+  playlist.forEach((song, index) => {
+    const item = document.createElement("li");
+    item.className =
+      "track" + (index === current ? " active" : "");
+
+    const main = document.createElement("button");
+    main.className = "track-main";
+    main.textContent = `${index + 1}. ${song.title}`;
+    main.onclick = () => playIndex(index);
+
+    const remove = document.createElement("button");
+    remove.className = "track-del";
+    remove.setAttribute("aria-label", `Remove ${song.title}`);
+    remove.textContent = "✕";
+    remove.onclick = () => removeSong(index);
+
+    item.append(main, remove);
+    list.append(item);
+  });
+
+  const activeItem = list.querySelector(".active");
+
+  if (activeItem) {
+    activeItem.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function updateMediaSession(song) {
+  if (
+    !("mediaSession" in navigator) ||
+    typeof MediaMetadata === "undefined"
+  ) {
+    return;
+  }
+
+  navigator.mediaSession.metadata = song
+    ? new MediaMetadata({
+        title: song.title,
+        artist: "KUV OS",
+        album: "My songs"
+      })
+    : null;
+}
+
+function updateNowPlaying() {
+  const song = playlist[current];
+
+  $("#track").textContent =
+    song ? song.title : "No songs yet";
+
+  $("#trackSub").textContent = song
+    ? `Song ${current + 1} of ${playlist.length}`
+    : "Tap “Add songs” to pick music from this phone";
+
+  $("#nowTitle").textContent =
+    song ? song.title : "Nothing playing";
+
+  $("#nowbar").hidden = !song;
+
+  $("#seek").max = 0;
+  $("#seek").value = 0;
+  $("#timeNow").textContent = "0:00";
+  $("#timeTotal").textContent = "0:00";
+
+  updateMediaSession(song);
+}
+
+function updatePlayButtons() {
+  const icon = audio.paused ? "▶" : "⏸";
+
+  $("#play").textContent = icon;
+  $("#nowPlay").textContent = icon;
+
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.playbackState =
+      audio.paused ? "paused" : "playing";
+  }
+}
+
+function refreshModeButtons() {
+  const shuffle = state.shuffle === true;
+  const repeat = state.repeat || "off";
+
+  $("#shuffle").setAttribute("aria-pressed", String(shuffle));
+
+  $("#repeat").setAttribute("aria-pressed", String(repeat !== "off"));
+  $("#repeat").setAttribute("aria-label", `Repeat: ${repeat}`);
+  $("#repeat").textContent = repeat === "one" ? "⟳¹" : "⟳";
+}
+
+function clearPlayer() {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+
+  if (currentUrl) {
+    URL.revokeObjectURL(currentUrl);
+    currentUrl = null;
+  }
+
+  current = -1;
+  backStack = [];
+
+  updateNowPlaying();
+  updatePlayButtons();
+}
+
+function loadTrack(index, autoplay) {
+  if (!playlist.length) {
+    clearPlayer();
+    return;
+  }
+
+  current = (index + playlist.length) % playlist.length;
+
+  const song = playlist[current];
+
+  if (currentUrl) {
+    URL.revokeObjectURL(currentUrl);
+  }
+
+  currentUrl = URL.createObjectURL(song.blob);
+  audio.src = currentUrl;
+
+  state.lastSong = song.id;
+  save();
+
+  updateNowPlaying();
+  renderPlaylist();
+
+  if (autoplay) {
+    audio.play().catch(updatePlayButtons);
+  }
+}
+
+function playIndex(index) {
+  if (current >= 0 && index !== current) {
+    backStack.push(current);
+    backStack = backStack.slice(-50);
+  }
+
+  loadTrack(index, true);
+}
+
+function nextTrack() {
+  if (!playlist.length) {
+    return;
+  }
+
+  let index = current + 1;
+
+  if (state.shuffle === true && playlist.length > 1) {
+    do {
+      index = Math.floor(Math.random() * playlist.length);
+    } while (index === current);
+  }
+
+  playIndex(index);
+}
+
+function previousTrack() {
+  if (!playlist.length) {
+    return;
+  }
+
+  // Like a car stereo: restart the song first, go back second.
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+    return;
+  }
+
+  if (backStack.length) {
+    loadTrack(backStack.pop(), true);
+    return;
+  }
+
+  loadTrack(current - 1, true);
+}
+
+function togglePlay() {
+  if (!playlist.length) {
+    show("music");
+    $("#audioFile").click();
+    return;
+  }
+
+  if (current < 0) {
+    loadTrack(0, true);
     return;
   }
 
   if (audio.paused) {
     audio.play().catch(() => {
-      alert("Could not play this audio file");
+      alert("Could not play this song");
     });
   } else {
     audio.pause();
   }
+}
+
+async function addFiles(files) {
+  const chosen = Array.from(files).filter(isAudioFile);
+
+  if (!chosen.length) {
+    alert("No audio files were selected");
+    return;
+  }
+
+  const wasEmpty = playlist.length === 0;
+  let added = 0;
+
+  for (const file of chosen) {
+    const title = songTitle(file);
+
+    const duplicate = playlist.some(
+      song =>
+        song.title === title &&
+        song.blob.size === file.size
+    );
+
+    if (duplicate) {
+      continue;
+    }
+
+    const record = { title, blob: file };
+
+    try {
+      record.id = await dbAdd(record);
+    } catch (error) {
+      console.warn("Could not save song", error);
+      alert(
+        `Could not save “${title}”. ` +
+        "The phone may be out of storage."
+      );
+      break;
+    }
+
+    playlist.push(record);
+    added++;
+  }
+
+  if (added && navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+
+  renderPlaylist();
+
+  if (wasEmpty && playlist.length) {
+    loadTrack(0, true);
+  } else {
+    updateNowPlaying();
+    // updateNowPlaying() resets the seek display; restore it.
+    syncSeek();
+  }
+}
+
+async function removeSong(index) {
+  const song = playlist[index];
+
+  if (!song) {
+    return;
+  }
+
+  try {
+    await dbDelete(song.id);
+  } catch (error) {
+    console.warn("Could not remove song", error);
+    return;
+  }
+
+  const wasPlaying = !audio.paused;
+
+  playlist.splice(index, 1);
+
+  backStack = backStack
+    .filter(i => i !== index)
+    .map(i => (i > index ? i - 1 : i));
+
+  if (!playlist.length) {
+    clearPlayer();
+    renderPlaylist();
+    return;
+  }
+
+  if (index === current) {
+    loadTrack(Math.min(index, playlist.length - 1), wasPlaying);
+  } else {
+    if (index < current) {
+      current--;
+    }
+
+    updateNowPlaying();
+    syncSeek();
+    renderPlaylist();
+  }
+}
+
+function syncSeek() {
+  const duration = audio.duration;
+
+  $("#seek").max =
+    Number.isFinite(duration) ? Math.ceil(duration) : 0;
+
+  $("#seek").value = Math.floor(audio.currentTime || 0);
+
+  $("#timeNow").textContent = formatTime(audio.currentTime);
+  $("#timeTotal").textContent = formatTime(duration);
+}
+
+$("#audioFile").onchange = event => {
+  addFiles(event.target.files).finally(() => {
+    // Allow picking the same file again later.
+    event.target.value = "";
+  });
 };
+
+$("#play").onclick = togglePlay;
+$("#nowPlay").onclick = togglePlay;
+$("#next").onclick = nextTrack;
+$("#nowNext").onclick = nextTrack;
+$("#prev").onclick = previousTrack;
+$("#nowPrev").onclick = previousTrack;
+$("#nowOpen").onclick = () => show("music");
+
+$("#shuffle").onclick = () => {
+  state.shuffle = state.shuffle !== true;
+  save();
+  refreshModeButtons();
+};
+
+$("#repeat").onclick = () => {
+  const order = ["off", "all", "one"];
+  const next =
+    order[(order.indexOf(state.repeat || "off") + 1) % 3];
+
+  state.repeat = next;
+  save();
+  refreshModeButtons();
+};
+
+$("#seek").addEventListener("input", () => {
+  seeking = true;
+  $("#timeNow").textContent =
+    formatTime(Number($("#seek").value));
+});
+
+$("#seek").addEventListener("change", () => {
+  audio.currentTime = Number($("#seek").value);
+  seeking = false;
+});
+
+audio.addEventListener("loadedmetadata", syncSeek);
+
+audio.addEventListener("timeupdate", () => {
+  if (!seeking) {
+    syncSeek();
+  }
+});
+
+audio.addEventListener("play", updatePlayButtons);
+audio.addEventListener("pause", updatePlayButtons);
+
+audio.addEventListener("ended", () => {
+  if (state.repeat === "one") {
+    audio.currentTime = 0;
+    audio.play().catch(updatePlayButtons);
+    return;
+  }
+
+  const lastInOrder =
+    state.shuffle !== true &&
+    current === playlist.length - 1;
+
+  if (lastInOrder && state.repeat !== "all") {
+    audio.currentTime = 0;
+    updatePlayButtons();
+    return;
+  }
+
+  nextTrack();
+});
+
+audio.addEventListener("error", () => {
+  // A corrupt or unsupported file: skip it instead of stalling.
+  if (audio.src && playlist.length > 1) {
+    nextTrack();
+  }
+});
+
+// Lock-screen and Bluetooth/steering-wheel style controls.
+if ("mediaSession" in navigator) {
+  const actions = {
+    play: () => audio.play().catch(() => {}),
+    pause: () => audio.pause(),
+    previoustrack: previousTrack,
+    nexttrack: nextTrack,
+    seekto: details => {
+      if (details.seekTime != null) {
+        audio.currentTime = details.seekTime;
+      }
+    }
+  };
+
+  Object.entries(actions).forEach(([action, handler]) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch (error) {
+      // Not every browser supports every action.
+    }
+  });
+}
+
+async function initMusic() {
+  try {
+    playlist = await dbAll();
+  } catch (error) {
+    console.warn("Could not open saved songs", error);
+    playlist = [];
+  }
+
+  const savedIndex = playlist.findIndex(
+    song => song.id === state.lastSong
+  );
+
+  if (playlist.length) {
+    loadTrack(savedIndex >= 0 ? savedIndex : 0, false);
+  } else {
+    renderPlaylist();
+    updateNowPlaying();
+  }
+
+  refreshModeButtons();
+  updatePlayButtons();
+}
+
+initMusic();
+
+/* ---------- Keep the screen on (it's a dashboard) ---------- */
+
+let wakeLock = null;
+
+async function keepAwake() {
+  try {
+    if ("wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+
+      wakeLock.addEventListener("release", () => {
+        wakeLock = null;
+      });
+    }
+  } catch (error) {
+    wakeLock = null;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    keepAwake();
+  }
+});
+
+keepAwake();
 
 $("#saavn").onclick = () => {
   window.open(
@@ -367,12 +898,24 @@ setInterval(() => {
 }, 1000);
 
 let touchStartX = 0;
+let swipeBlocked = false;
 
 document.addEventListener("touchstart", event => {
   touchStartX = event.touches[0].clientX;
+
+  // Dragging the seek bar must not switch screens.
+  swipeBlocked = Boolean(
+    event.target.closest &&
+    event.target.closest('input[type="range"]')
+  );
 });
 
 document.addEventListener("touchend", event => {
+  if (swipeBlocked) {
+    swipeBlocked = false;
+    return;
+  }
+
   const difference =
     event.changedTouches[0].clientX - touchStartX;
 

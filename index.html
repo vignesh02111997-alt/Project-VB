@@ -71,28 +71,67 @@
 
       <!-- MUSIC -->
       <div class="screen" data-screen="music">
-        <h2>Music</h2>
+        <div class="music-layout">
+          <section class="now">
+            <div class="album" id="albumArt">♫</div>
 
-        <div class="card player">
-          <div class="album">♫</div>
-
-          <div class="player-content">
-            <h3 id="track">No local track selected</h3>
-
-            <input
-              id="audioFile"
-              type="file"
-              accept="audio/*">
-
-            <div class="row">
-              <button id="play">Play / Pause</button>
-              <button id="saavn">JioSaavn</button>
-              <button id="youtube">YouTube Music</button>
+            <div class="now-info">
+              <h3 id="track">No songs yet</h3>
+              <p id="trackSub" class="muted">
+                Tap “Add songs” to pick music from this phone
+              </p>
             </div>
 
-            <audio id="audio" controls></audio>
-          </div>
+            <div class="seek-row">
+              <span id="timeNow">0:00</span>
+              <input
+                id="seek"
+                type="range"
+                min="0"
+                max="0"
+                value="0"
+                step="1"
+                aria-label="Seek">
+              <span id="timeTotal">0:00</span>
+            </div>
+
+            <div class="controls">
+              <button id="shuffle" aria-label="Shuffle" aria-pressed="false">⤮</button>
+              <button id="prev" aria-label="Previous song">⏮</button>
+              <button id="play" class="big" aria-label="Play or pause">▶</button>
+              <button id="next" aria-label="Next song">⏭</button>
+              <button id="repeat" aria-label="Repeat: off">⟳</button>
+            </div>
+          </section>
+
+          <section class="library">
+            <div class="library-head">
+              <h3>Songs</h3>
+
+              <label class="file-button">
+                + Add songs
+                <input
+                  id="audioFile"
+                  type="file"
+                  accept="audio/*"
+                  multiple>
+              </label>
+            </div>
+
+            <ul id="playlist" class="playlist"></ul>
+
+            <div class="row external">
+              <button id="saavn">JioSaavn ↗</button>
+              <button id="youtube">YouTube Music ↗</button>
+            </div>
+            <p class="muted small">
+              JioSaavn and YouTube Music don’t allow being shown
+              inside other apps, so they open outside KUV OS.
+            </p>
+          </section>
         </div>
+
+        <audio id="audio" preload="auto"></audio>
       </div>
 
       <!-- NAVIGATION -->
@@ -188,10 +227,20 @@
             <input id="speech" type="checkbox">
           </label>
 
-          <button id="reset">Reset app data</button>
+          <button id="reset">Reset app data and saved songs</button>
         </div>
       </div>
     </section>
+
+    <div class="nowbar" id="nowbar" hidden>
+      <button id="nowOpen" class="now-title" aria-label="Open music">
+        <span class="note">♫</span>
+        <span id="nowTitle">Nothing playing</span>
+      </button>
+      <button id="nowPrev" aria-label="Previous song">⏮</button>
+      <button id="nowPlay" aria-label="Play or pause">▶</button>
+      <button id="nowNext" aria-label="Next song">⏭</button>
+    </div>
 
     <nav class="bottom-nav">
       <button data-go="home">
