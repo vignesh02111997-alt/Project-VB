@@ -5,6 +5,7 @@ let state = JSON.parse(localStorage.kuv || "{}");
 let active = "home";
 let start = Date.now();
 let lastPosition = null;
+let distanceReference = null;
 let totalDistance = 0;
 let watchId = null;
 
@@ -31,10 +32,21 @@ function show(name) {
   }
 }
 
+const MOODS = [
+  "happy",
+  "excited",
+  "curious",
+  "thinking",
+  "sleepy"
+];
+
 function mood(name) {
   [$("#milo"), $("#miloLarge")].forEach(element => {
     if (element) {
-      element.className = `milo ${name}`;
+      // Keep base classes such as "milo" and "miloLarge";
+      // only swap the mood class.
+      element.classList.remove(...MOODS);
+      element.classList.add(name);
     }
   });
 }
@@ -90,7 +102,36 @@ function updateClock() {
         : "Good evening"}, driver`;
 }
 
+function distanceMeters(a, b) {
+  const R = 6371000;
+  const rad = d => (d * Math.PI) / 180;
+
+  const dLat = rad(b.latitude - a.latitude);
+  const dLon = rad(b.longitude - a.longitude);
+
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+      Math.cos(rad(b.latitude)) *
+      Math.sin(dLon / 2) ** 2;
+
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+let lastMapCenter = null;
+
 function updateEmbeddedMap(latitude, longitude) {
+  // Reloading the iframe on every GPS fix makes the map flash,
+  // so only refresh it after moving ~50 m.
+  if (
+    lastMapCenter &&
+    distanceMeters(lastMapCenter, { latitude, longitude }) < 50
+  ) {
+    return;
+  }
+
+  lastMapCenter = { latitude, longitude };
+
   const delta = 0.01;
 
   const left = longitude - delta;
@@ -106,7 +147,6 @@ function updateEmbeddedMap(latitude, longitude) {
 
 function updateGPS(position) {
   const coords = position.coords;
-  const previous = lastPosition;
 
   lastPosition = position;
 
@@ -123,17 +163,42 @@ function updateGPS(position) {
     coords.longitude
   );
 
-  if (coords.speed >= 0) {
-    $("#speed").textContent =
-      Math.round(coords.speed * 3.6);
-  }
+  // coords.speed is null when the device can't report it
+  // (and `null >= 0` is true in JS), so check the type.
+  const hasSpeed =
+    typeof coords.speed === "number" &&
+    Number.isFinite(coords.speed) &&
+    coords.speed >= 0;
 
-  if (previous && coords.speed >= 0) {
-    totalDistance += coords.speed * 0.001;
+  $("#speed").textContent =
+    hasSpeed ? Math.round(coords.speed * 3.6) : 0;
+
+  // Distance: real distance between consecutive fixes,
+  // ignoring movement smaller than the GPS accuracy (jitter).
+  if (!distanceReference) {
+    distanceReference = coords;
+  } else {
+    const moved = distanceMeters(distanceReference, coords);
+
+    const noise = Math.max(
+      coords.accuracy || 0,
+      distanceReference.accuracy || 0,
+      5
+    );
+
+    if (moved > noise) {
+      totalDistance += moved / 1000;
+      distanceReference = coords;
+    }
+    // Otherwise keep the old reference so slow movement
+    // still accumulates instead of being thrown away.
   }
 
   $("#distance").textContent =
     totalDistance.toFixed(2);
+
+  $("#status").textContent =
+    `Ready for the road · GPS locked (±${Math.round(coords.accuracy)}m)`;
 }
 
 function startGPS() {
@@ -225,7 +290,9 @@ $("#play").onclick = () => {
   }
 
   if (audio.paused) {
-    audio.play();
+    audio.play().catch(() => {
+      alert("Could not play this audio file");
+    });
   } else {
     audio.pause();
   }
@@ -335,7 +402,11 @@ document.addEventListener("touchend", event => {
 });
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker
+    .register("./sw.js")
+    .catch(error => {
+      console.warn("Service worker registration failed", error);
+    });
 }
 
 show("home");

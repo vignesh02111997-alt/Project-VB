@@ -1,4 +1,4 @@
-const CACHE_NAME = "kuv-os-v2";
+const CACHE_NAME = "kuv-os-v3";
 
 const APP_SHELL = [
   "./",
@@ -34,27 +34,42 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
-  event.respondWith(
-    caches.match(event.request)
-      .then(cached => {
-        if (cached) {
-          return cached;
-        }
+  const request = event.request;
+  const url = new URL(request.url);
 
-        return fetch(event.request)
-          .then(response => {
+  // Only handle same-origin GET requests. Map tiles, the
+  // OpenStreetMap iframe, and other third-party content must
+  // go straight to the network and are never cached here.
+  if (request.method !== "GET" || url.origin !== self.location.origin) {
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then(cached => {
+      if (cached) {
+        return cached;
+      }
+
+      return fetch(request)
+        .then(response => {
+          if (response && response.ok) {
             const copy = response.clone();
 
-            caches.open(CACHE_NAME)
-              .then(cache => {
-                cache.put(event.request, copy);
-              });
+            caches.open(CACHE_NAME).then(cache => {
+              cache.put(request, copy);
+            });
+          }
 
-            return response;
-          })
-          .catch(() => {
+          return response;
+        })
+        .catch(() => {
+          // Offline: fall back to the app shell for page loads only.
+          if (request.mode === "navigate") {
             return caches.match("./index.html");
-          });
-      })
+          }
+
+          return Response.error();
+        });
+    })
   );
 });
