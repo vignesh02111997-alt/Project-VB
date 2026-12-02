@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+
+  <meta name="theme-color" content="#071017">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="KUV OS">
+
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+
+  <title>KUV OS</title>
+</head>
+<body>
+  <main id="app">
+    <header>
+      <b>KUV OS</b>
+      <span id="clock"></span>
+      <button id="installHelp">ⓘ</button>
+    </header>
+
+    <section id="viewport">
+      <div class="screen" data-screen="home">
+        <div class="hero">
+          <div id="milo" class="milo happy">
+            <div class="face">
+              <i></i><i></i><span>◡</span>
+            </div>
+          </div>
+
+          <div>
+            <h1 id="greeting">Good day, driver</h1>
+            <p id="status">Ready for the road · GPS waiting</p>
+
+            <div class="quick">
+              <button data-go="music">Music</button>
+              <button data-go="navigation">Maps</button>
+              <button data-go="drive">Drive</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="screen" data-screen="music">
+        <h2>Music</h2>
+
+        <div class="card player">
+          <div class="album">♫</div>
+
+          <div>
+            <h3 id="track">No local track selected</h3>
+            <input id="audioFile" type="file" accept="audio/*">
+            <audio id="audio" controls></audio>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="prev">Previous</button>
+          <button id="play">Play / pause</button>
+          <button id="next">Next</button>
+          <button id="spotify">Open music web</button>
+        </div>
+
+        <p class="muted">
+          Controls apply to audio selected on this device.
+          External services open in their own web interface.
+        </p>
+      </div>
+
+      <div class="screen" data-screen="navigation">
+        <h2>Navigation</h2>
+
+        <div class="card">
+          <p id="location">Location unavailable</p>
+          <button id="maps">Open directions in Apple Maps</button>
+        </div>
+
+        <p class="muted">
+          Destination search and routing are provided by Apple Maps.
+          GPS permission is required.
+        </p>
+      </div>
+
+      <div class="screen" data-screen="drive">
+        <h2>Drive</h2>
+
+        <div class="metrics">
+          <div>
+            <strong id="speed">—</strong>
+            <small>GPS km/h estimate</small>
+          </div>
+
+          <div>
+            <strong id="distance">0.00</strong>
+            <small>km trip</small>
+          </div>
+
+          <div>
+            <strong id="duration">00:00</strong>
+            <small>duration</small>
+          </div>
+
+          <div>
+            <strong id="accuracy">—</strong>
+            <small>accuracy</small>
+          </div>
+        </div>
+
+        <button id="gps">Start GPS</button>
+
+        <p class="warning">
+          Estimate only—not a certified vehicle speedometer.
+          GPS may stop when iOS suspends the PWA.
+        </p>
+      </div>
+
+      <div class="screen" data-screen="companion">
+        <h2>Milo</h2>
+
+        <div class="card center">
+          <div id="miloLarge" class="milo excited">
+            <div class="face">
+              <i></i><i></i><span>◡</span>
+            </div>
+          </div>
+
+          <div class="row">
+            <button data-mood="happy">Happy</button>
+            <button data-mood="sleepy">Sleepy</button>
+            <button data-mood="curious">Curious</button>
+            <button data-mood="thinking">Thinking</button>
+          </div>
+
+          <label>
+            Speech
+            <input id="speech" type="checkbox" checked>
+          </label>
+        </div>
+      </div>
+
+      <div class="screen" data-screen="settings">
+        <h2>Settings</h2>
+
+        <div class="card settings">
+          <label>
+            Units
+            <select id="units">
+              <option value="metric">km/h · km</option>
+            </select>
+          </label>
+
+          <label>
+            Theme
+            <select id="theme">
+              <option value="dark">Night glass</option>
+              <option value="blue">Blue night</option>
+            </select>
+          </label>
+
+          <button id="reset">Reset settings</button>
+
+          <p>Landscape layout · PWA shell · v1.0.0</p>
+
+          <details>
+            <summary>Installation and safety</summary>
+            <p>
+              In Safari, open Share → Add to Home Screen. Rotate to landscape.
+              Use Settings → Accessibility → Guided Access to lock KUV OS while
+              driving. Set Auto-Lock to Never only while safely charging and
+              monitor heat; direct sunlight can overheat iPhone.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <nav>
+      <button data-go="home">⌂<small>Home</small></button>
+      <button data-go="music">♫<small>Music</small></button>
+      <button data-go="navigation">⌖<small>Maps</small></button>
+      <button data-go="drive">▣<small>Drive</small></button>
+      <button data-go="companion">☺<small>Milo</small></button>
+      <button data-go="settings">⚙<small>Settings</small></button>
+    </nav>
+
+    <dialog id="help">
+      <h3>Launch setup</h3>
+      <p>
+        Install from Safari using Share → Add to Home Screen. iOS cannot
+        guarantee opening a web app after reboot. A Shortcuts action can open
+        the installed app or its URL, but automatic triggers may require
+        confirmation. Guided Access prevents accidental exits.
+      </p>
+      <button id="closeHelp">Close</button>
+    </dialog>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
