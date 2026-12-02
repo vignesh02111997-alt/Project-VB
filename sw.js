@@ -1,4 +1,5 @@
-const CACHE_NAME = "kuv-os-v4";
+// Bump this whenever the app changes so old caches are dropped.
+const CACHE_NAME = "kuv-os-v5";
 
 const APP_SHELL = [
   "./",
@@ -11,10 +12,28 @@ const APP_SHELL = [
   "./icons/icon-512.png"
 ];
 
+// How long to wait for the network before showing the saved copy.
+const NETWORK_TIMEOUT_MS = 4000;
+
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+      .then(cache =>
+        // cache: "reload" skips the browser's HTTP cache, which on
+        // GitHub Pages can hold a 10-minute-old copy of these files.
+        Promise.all(
+          APP_SHELL.map(path =>
+            fetch(new Request(path, { cache: "reload" }))
+              .then(response => {
+                if (!response.ok) {
+                  throw new Error(`${path}: ${response.status}`);
+                }
+
+                return cache.put(path, response);
+              })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -33,6 +52,43 @@ self.addEventListener("activate", event => {
   );
 });
 
+// Network first: whenever the phone is online it gets the newest
+// version of the app. The saved copy is only used offline (or when
+// the connection is too slow), so updates show up on the next open.
+function networkFirst(request) {
+  const fresh = fetch(request.url, { cache: "no-cache" })
+    .then(response => {
+      if (response && response.ok) {
+        const copy = response.clone();
+
+        caches.open(CACHE_NAME).then(cache => {
+          cache.put(request, copy);
+        });
+      }
+
+      return response;
+    });
+
+  const timeout = new Promise((_, reject) => {
+    setTimeout(() => reject(new Error("timeout")), NETWORK_TIMEOUT_MS);
+  });
+
+  return Promise.race([fresh, timeout]).catch(() =>
+    caches.match(request).then(cached => {
+      if (cached) {
+        return cached;
+      }
+
+      // Offline: fall back to the app shell for page loads only.
+      if (request.mode === "navigate") {
+        return caches.match("./index.html");
+      }
+
+      return Response.error();
+    })
+  );
+}
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
@@ -44,32 +100,5 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then(cached => {
-      if (cached) {
-        return cached;
-      }
-
-      return fetch(request)
-        .then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
-
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put(request, copy);
-            });
-          }
-
-          return response;
-        })
-        .catch(() => {
-          // Offline: fall back to the app shell for page loads only.
-          if (request.mode === "navigate") {
-            return caches.match("./index.html");
-          }
-
-          return Response.error();
-        });
-    })
-  );
+  event.respondWith(networkFirst(request));
 });

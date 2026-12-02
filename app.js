@@ -836,13 +836,6 @@ $("#saavn").onclick = () => {
   );
 };
 
-$("#youtube").onclick = () => {
-  window.open(
-    "https://music.youtube.com/",
-    "_blank"
-  );
-};
-
 $("#gps").onclick = startGPS;
 $("#gpsMap").onclick = startGPS;
 
@@ -944,9 +937,55 @@ document.addEventListener("touchend", event => {
   show(screens[nextIndex]);
 });
 
+/* ---------- Updates ---------- */
+
+// Shown in Settings so you can tell which build is running.
+// Change it together with CACHE_NAME in sw.js on each release.
+const APP_VERSION = "v5 · 2 Dec 2026";
+
+$("#version").textContent = `KUV OS ${APP_VERSION}`;
+
+async function forceUpdate() {
+  try {
+    if ("serviceWorker" in navigator) {
+      const registrations =
+        await navigator.serviceWorker.getRegistrations();
+
+      await Promise.all(registrations.map(r => r.unregister()));
+    }
+
+    if ("caches" in window) {
+      const keys = await caches.keys();
+
+      await Promise.all(keys.map(key => caches.delete(key)));
+    }
+  } catch (error) {
+    console.warn("Update cleanup failed", error);
+  }
+
+  location.reload();
+}
+
+$("#update").onclick = forceUpdate;
+
 if ("serviceWorker" in navigator) {
+  // If a new version takes over while the app is open,
+  // reload once so the new version is what's on screen.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // Never cut off a song that is playing; the new version
+    // then simply shows up the next time the app is opened.
+    if (hadController && !reloaded && audio.paused) {
+      reloaded = true;
+      location.reload();
+    }
+  });
+
   navigator.serviceWorker
-    .register("./sw.js")
+    .register("./sw.js", { updateViaCache: "none" })
+    .then(registration => registration.update())
     .catch(error => {
       console.warn("Service worker registration failed", error);
     });
