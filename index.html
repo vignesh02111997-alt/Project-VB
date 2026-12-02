@@ -82,4 +82,152 @@
             <input
               id="audioFile"
               type="file"
-              accept="a
+              accept="audio/*">
+
+            <div class="row">
+              <button id="play">Play / Pause</button>
+              <button id="saavn">JioSaavn</button>
+              <button id="youtube">YouTube Music</button>
+            </div>
+
+            <audio id="audio" controls></audio>
+          </div>
+        </div>
+      </div>
+
+      <!-- NAVIGATION -->
+      <div class="screen" data-screen="navigation">
+        <h2>Maps</h2>
+
+        <div class="map-card">
+          <iframe
+            id="mapFrame"
+            title="Map"
+            loading="lazy"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=80.20,13.00,80.34,13.14&amp;layer=mapnik"></iframe>
+        </div>
+
+        <div class="row">
+          <button id="gpsMap">Start GPS</button>
+          <button id="maps">Open in Apple Maps</button>
+        </div>
+      </div>
+
+      <!-- DRIVE -->
+      <div class="screen" data-screen="drive">
+        <h2>Drive</h2>
+
+        <div class="metrics">
+          <div>
+            <strong id="speed">0</strong>
+            <small>km/h</small>
+          </div>
+
+          <div>
+            <strong id="accuracy">--</strong>
+            <small>GPS accuracy</small>
+          </div>
+
+          <div>
+            <strong id="distance">0.00</strong>
+            <small>km</small>
+          </div>
+
+          <div>
+            <strong id="duration">00:00</strong>
+            <small>trip time</small>
+          </div>
+        </div>
+
+        <div class="card">
+          <p id="location" class="muted">
+            GPS not started
+          </p>
+
+          <div class="row">
+            <button id="gps">Start GPS</button>
+          </div>
+        </div>
+
+        <p class="warning">
+          Keep your eyes on the road. Set up music and maps
+          before you start driving.
+        </p>
+      </div>
+
+      <!-- COMPANION -->
+      <div class="screen center" data-screen="companion">
+        <button
+          id="miloLarge"
+          class="milo miloLarge happy"
+          aria-label="Talk to Milo">
+
+          <div class="face">
+            <i></i>
+            <i></i>
+            <span>◡</span>
+          </div>
+        </button>
+
+        <div class="row" style="justify-content:center">
+          <button data-mood="happy">Happy</button>
+          <button data-mood="excited">Excited</button>
+          <button data-mood="curious">Curious</button>
+          <button data-mood="sleepy">Sleepy</button>
+          <button data-mood="thinking">Thinking</button>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="screen" data-screen="settings">
+        <h2>Settings</h2>
+
+        <div class="card settings">
+          <label>
+            <span>Voice replies</span>
+            <input id="speech" type="checkbox">
+          </label>
+
+          <button id="reset">Reset app data</button>
+        </div>
+      </div>
+    </section>
+
+    <nav class="bottom-nav">
+      <button data-go="home">
+        <span>⌂</span><small>Home</small>
+      </button>
+      <button data-go="music">
+        <span>♫</span><small>Music</small>
+      </button>
+      <button data-go="navigation">
+        <span>➤</span><small>Maps</small>
+      </button>
+      <button data-go="drive">
+        <span>◉</span><small>Drive</small>
+      </button>
+      <button data-go="companion">
+        <span>☺</span><small>Milo</small>
+      </button>
+      <button data-go="settings">
+        <span>⚙</span><small>Settings</small>
+      </button>
+    </nav>
+  </main>
+
+  <dialog id="help">
+    <h3>Install on iPhone</h3>
+    <p>
+      Open this page in Safari, tap the Share button, then
+      choose <b>Add to Home Screen</b>. KUV OS will open
+      full-screen like an app.
+    </p>
+    <p class="muted">
+      GPS needs location permission. Allow it when Safari asks.
+    </p>
+    <button id="closeHelp">Close</button>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
