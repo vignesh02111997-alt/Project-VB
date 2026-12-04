@@ -578,7 +578,7 @@ const liked = id => store.liked.includes(id);
 let queue = [], pos = -1, shuffle = false, repeat = 0, tab = "home", sub = null, filter = "All", q = "";
 const cur = () => byId[queue[pos]];
 // ---- Tamil songs played through the official YouTube embedded player
-let tamil = [], yt = null, ytActive = false, ytIdx = -1, ytState = -1, ytReady = false, ytQueued = null;
+let ytQueuedJ = 0, tamil = [], yt = null, ytActive = false, ytIdx = -1, ytState = -1, ytReady = false, ytQueued = null;
 try { tamil = JSON.parse(localStorage.getItem("lantern-tamil") || "[]"); } catch {}
 const saveT = () => { try { localStorage.setItem("lantern-tamil", JSON.stringify(tamil)); } catch {} };
 function ytParse(u) {
@@ -600,32 +600,67 @@ function ytMake() {
   if (yt) return;
   yt = new YT.Player("ytp", { width: "100%", height: "100%", playerVars: { playsinline: 1, rel: 0, origin: location.origin },
     events: {
-      onReady: () => { ytReady = true; if (ytQueued !== null) { const i = ytQueued; ytQueued = null; ytPlay(i); } },
-      onStateChange: e => { ytState = e.data; if (e.data === 0) ytNext(true); if (e.data === 1) ytMeta(); paintT(); },
+      onReady: () => { ytReady = true; if (ytQueued !== null) { const i = ytQueued; ytQueued = null; ytPlay(i, ytQueuedJ); } },
+      onStateChange: e => { ytState = e.data; if (e.data === 0) ytEnded(); if (e.data === 1) ytMeta(); paintT(); },
       onError: () => { toast("YouTube would not play this one. Skipping."); setTimeout(() => ytNext(true), 900); }
     } });
 }
-function ytMeta() {
-  const t = tamil[ytIdx]; if (!t || !("mediaSession" in navigator)) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: "YouTube", album: "Tamil" });
+function ytEnded() {
+  const t = tamil[ytIdx];
+  if (t && t.tracks && t.tracks.length) { let i = 0; try { i = yt.getPlaylistIndex(); } catch {} if (i < t.tracks.length - 1) return; }
+  ytNext(true);
 }
-function ytPlay(i) {
+function ytTrackNo() { const t = tamil[ytIdx]; if (!t || !t.tracks) return -1; try { return yt.getPlaylistIndex(); } catch { return -1; } }
+function ytMeta() {
+  const t = tamil[ytIdx]; if (!t) return;
+  let title = t.title, album = "Tamil";
+  const j = ytTrackNo();
+  if (j >= 0 && t.tracks[j]) {
+    try { const d = yt.getVideoData(); if (d && d.title && /^Track \d+$/.test(t.tracks[j].title)) { t.tracks[j].title = d.title; saveT(); } } catch {}
+    title = t.tracks[j].title; album = t.title;
+  }
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "YouTube", album });
+}
+function ytPlay(i, j = 0) {
   if (!tamil.length) return;
   i = (i + tamil.length) % tamil.length; ytIdx = i;
   if (!au.paused) au.pause(); ytActive = true;
-  if (!yt || !ytReady) { ytQueued = i; ytLoadApi(); paintT(); return; }
+  if (!yt || !ytReady) { ytQueued = i; ytQueuedJ = j; ytLoadApi(); paintT(); return; }
   const t = tamil[i];
-  t.list ? yt.loadPlaylist({ list: t.list, listType: "playlist" }) : yt.loadVideoById(t.id);
+  if (t.tracks && t.tracks.length) yt.loadPlaylist({ playlist: t.tracks.map(x => x.id), index: j });
+  else if (t.list) yt.loadPlaylist({ list: t.list, listType: "playlist" });
+  else yt.loadVideoById(t.id);
   paintT();
 }
 function ytNext(auto) { const t = tamil[ytIdx]; if (t && t.list && !auto && yt) return yt.nextVideo(); ytPlay(ytIdx + 1); }
 function ytPrev() { const t = tamil[ytIdx]; if (t && t.list && yt) return yt.previousVideo(); ytPlay(ytIdx - 1); }
 function ytToggle() { if (!yt || !ytReady) return ytPlay(Math.max(ytIdx, 0)); ytState === 1 ? yt.pauseVideo() : yt.playVideo(); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function ytImport(list) {
+  toast("Loading playlist from YouTube…");
+  for (let k = 0; k < 40 && !ytReady; k++) { ytLoadApi(); await sleep(250); }
+  if (!ytReady) { toast("YouTube did not load. Check your connection."); return null; }
+  if (!au.paused) au.pause();
+  yt.cuePlaylist({ list, listType: "playlist" });
+  let ids = [];
+  for (let k = 0; k < 40; k++) { await sleep(250); try { ids = yt.getPlaylist() || []; } catch {} if (ids.length) break; }
+  if (!ids.length) { toast("Could not read that playlist. It must be public or unlisted."); return null; }
+  let title = "YouTube playlist";
+  try { const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/playlist?list=" + list)); if (r.ok) title = (await r.json()).title || title; } catch {}
+  const tracks = ids.map((id, n) => ({ id, title: "Track " + (n + 1) }));
+  for (let a = 0; a < tracks.length; a += 10) {
+    await Promise.all(tracks.slice(a, a + 10).map(async t => { try { const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + t.id)); if (r.ok) t.title = (await r.json()).title || t.title; } catch {} }));
+    toast("Loading titles " + Math.min(a + 10, tracks.length) + "/" + tracks.length);
+  }
+  toast(title + ": " + tracks.length + " songs added");
+  return { list, title, tracks };
+}
 async function ytAdd(text) {
   const lines = text.split(/\n+/).map(x => x.trim()).filter(Boolean); let n = 0, bad = 0;
   for (const line of lines) {
     const p = ytParse(line); if (!p) { bad++; continue; }
     if (tamil.some(t => (p.id && t.id === p.id) || (p.list && t.list === p.list))) continue;
+    if (p.list) { const a = await ytImport(p.list); if (a) { tamil.push(a); n++; saveT(); render(); } else bad++; continue; }
     let title = p.list ? "YouTube playlist" : "YouTube song";
     try { const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(p.id ? "https://www.youtube.com/watch?v=" + p.id : "https://www.youtube.com/playlist?list=" + p.list)); if (r.ok) title = (await r.json()).title || title; } catch {}
     tamil.push({ ...p, title }); n++;
@@ -638,7 +673,7 @@ function tamilView() {
   <p class="mute">${t ? "Now playing: " + esc(t.title) : "Songs play from YouTube inside this app. Keep this screen open while you drive."}</p>
   <div class="ytctl"><button class="ico" data-yprev aria-label="Previous">⏮</button><button class="ico play" id="ytplay" data-ytoggle aria-label="Play or pause" style="width:60px;height:60px;background:var(--accent);color:#1b1208;font-size:24px">${ytState === 1 ? "❚❚" : "▶"}</button><button class="ico" data-ynext aria-label="Next">⏭</button></div>
   <h2>Your list</h2>
-  ${tamil.length ? tamil.map((s, i) => `<div class="row ${i === ytIdx ? "on" : ""}"><button class="t" style="text-align:left;flex:1;min-width:0" data-yplay="${i}"><b>${esc(s.title)}</b><small>${s.list ? "Playlist" : "Song"}</small></button><button class="ico" data-ydel="${i}" aria-label="Remove">✕</button></div>`).join("") : `<p class="mute">Your list is empty. Paste YouTube links below, one per line. A playlist link plays the whole playlist.</p>`}
+  ${tamil.length ? tamil.map((s, i) => `<div class="row ${i === ytIdx && !s.tracks ? "on" : ""}"><button class="t" style="text-align:left;flex:1;min-width:0" data-yplay="${i}"><b>${esc(s.title)}</b><small>${s.tracks ? "Album · " + s.tracks.length + " songs" : s.list ? "Playlist" : "Song"}</small></button><button class="ico" data-ydel="${i}" aria-label="Remove">✕</button></div>` + (s.tracks ? s.tracks.map((x, j) => `<button class="row ${i === ytIdx && j === ytTrackNo() ? "on" : ""}" style="padding-left:18px" data-ytrack="${i}|${j}"><span class="t"><b>${j + 1}. ${esc(x.title)}</b></span></button>`).join("") : "")).join("") : `<p class="mute">Your list is empty. Paste a playlist link below, or single song links, one per line. Paste a YouTube playlist link and the whole playlist loads as an album.</p>`}
   <h2>Add songs</h2><textarea id="ytin" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/playlist?list=..."></textarea><button class="btn" data-yadd>Add to list</button>
   <p class="mute" style="margin-top:14px">Playback uses YouTube's own player, so its ads, rules and regional limits apply. The video stays visible, and audio stops if the phone screen locks.</p>`;
 }
@@ -801,6 +836,7 @@ document.addEventListener("click", e => {
   else if ("ynext" in d) ytNext(false);
   else if ("ytoggle" in d) ytToggle();
   else if (d.yplay) ytPlay(+d.yplay);
+  else if (d.ytrack) { const [i, j] = d.ytrack.split("|").map(Number); ytPlay(i, j); }
   else if (d.ydel) { const i = +d.ydel; tamil.splice(i, 1); if (i === ytIdx) { ytIdx = -1; if (yt) yt.stopVideo(); ytActive = false; } else if (i < ytIdx) ytIdx--; saveT(); render(); }
   else if ("yadd" in d) { const v = $("#ytin").value; if (!v.trim()) return toast("Paste a YouTube link first."); ytAdd(v); }
   else if ("play" in d) { const [c, i] = d.play.split("|"); play(ctxIds(c), +i); }
