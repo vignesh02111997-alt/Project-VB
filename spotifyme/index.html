@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Lantern Player</title>
+<style>
+:root{--bg:#14110f;--panel:#1e1a17;--panel2:#2a2420;--fg:#f4ede4;--mute:#a89d90;--accent:#f2a33a;--line:#352e28;--font:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto;position:relative}
+main{flex:1;overflow-y:auto;padding:20px 16px 150px}
+h1{font:700 28px/1.1 var(--serif);margin:4px 0 18px}
+h2{font:700 19px var(--serif);margin:26px 0 10px}
+.mute{color:var(--mute);font-size:13px}
+.shelf{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.card{flex:0 0 132px;text-align:left;scroll-snap-align:start}
+.card .cov{width:132px;height:132px}
+.card b{display:block;margin-top:6px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cov{border-radius:8px;display:grid;place-items:center;font:700 34px var(--serif);color:rgba(255,255,255,.88);flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:8px 0;width:100%;text-align:left;border-bottom:1px solid var(--line)}
+.row .cov{width:46px;height:46px;font-size:18px}
+.row .t{flex:1;min-width:0}
+.row b,.row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--mute);font-size:12px;margin-top:2px}
+.row.on b{color:var(--accent)}
+.ico{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;font-size:18px;color:var(--mute)}
+.ico.on{color:var(--accent)}
+.chip{display:inline-block;padding:7px 14px;border-radius:99px;background:var(--panel2);font-size:13px;margin:0 8px 8px 0}
+.chip.on{background:var(--accent);color:#1b1208;font-weight:600}
+input[type=search],input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:16px;margin-bottom:12px}
+.lic{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px;color:var(--mute);white-space:nowrap}
+.btn{background:var(--accent);color:#1b1208;font-weight:700;border-radius:99px;padding:11px 22px}
+.btn.alt{background:var(--panel2);color:var(--fg)}
+.hdr{display:flex;gap:14px;align-items:flex-end;margin-bottom:16px}
+.hdr .cov{width:112px;height:112px;font-size:40px}
+.acts{display:flex;gap:10px;margin:12px 0 6px;flex-wrap:wrap}
+#mini{position:absolute;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));background:var(--panel2);border-radius:12px;display:flex;align-items:center;gap:10px;padding:6px 8px;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#mini[hidden]{display:none}
+#mini .cov{width:42px;height:42px;font-size:16px}
+#mini .t{flex:1;min-width:0;text-align:left}
+#mini b,#mini small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini small{font-size:12px;color:var(--mute)}
+#mini .bar{position:absolute;left:12px;right:12px;bottom:0;height:2px;background:var(--line)}
+#mini .bar i{display:block;height:100%;background:var(--accent);width:0}
+nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;padding:10px 0 8px;font-size:11px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--accent)}
+.sheet{position:absolute;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 20px calc(16px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+.sheet[hidden]{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#np .cov{width:min(78vw,340px);height:min(78vw,340px);font-size:96px;margin:14px auto;border-radius:12px}
+#np h3{font:700 24px var(--serif);margin:6px 0 2px}
+.seek{display:flex;align-items:center;gap:10px;margin:14px 0 6px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;accent-color:var(--accent);height:28px}
+.ctl{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+.ctl .ico{width:48px;height:48px;font-size:22px}
+.ctl .play{width:68px;height:68px;background:var(--accent);color:#1b1208;font-size:28px}
+.credit{margin-top:14px;padding:12px;background:var(--panel);border-radius:10px;font-size:12.5px;line-height:1.5;color:var(--mute)}
+.credit a{color:var(--accent)}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(130px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:13px;z-index:40}
+.toast[hidden]{display:none}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="view"></main>
+  <div id="mini" hidden></div>
+  <nav>
+    <button data-tab="home" class="on"><span>⌂</span>Home</button>
+    <button data-tab="search"><span>⌕</span>Search</button>
+    <button data-tab="library"><span>♡</span>Your Library</button>
+    <button data-tab="credits"><span>ⓘ</span>Credits</button>
+  </nav>
+  <section id="np" class="sheet" hidden></section>
+  <section id="queue" class="sheet" hidden></section>
+  <section id="pick" class="sheet" hidden></section>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<audio id="au" preload="metadata"></audio>
+<script>
+const CATALOG = [
+ {
+  "title": "Canon in F minor",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Canon",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Canon%20in%20F%20minor.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t001"
+ },
+ {
+  "title": "Fantaisie-Impromptu, Op. 66",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Impromptu",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Fantasie%20Impromptu%20Op.%2066.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t002"
+ },
+ {
+  "title": "Ballade No. 1, Op. 23",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Ballade",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Ballade%20no.%201%20-%20Op.%2023.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t003"
+ },
+ {
+  "title": "Impromptu No. 3, Op. 51",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Impromptu",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Impromptu%20no.%203%20-%20Op.%2051.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t004"
+ },
+ {
+  "title": "Nocturne in E-flat major, Op. 9 No. 2",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Nocturne",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Nocturne%20Op.%209%20no.%202%20in%20E%20flat%20major.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t005"
+ },
+ {
+  "title": "Nocturne in E minor, Op. 72 No. 1",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Nocturne",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/NocturneOp.72No.1InEMinor.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t006"
+ },
+ {
+  "title": "Nocturne in B-flat minor, Op. 9 No. 1",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Nocturne",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/NocturneOp.9No.1InBFlatMinor.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t007"
+ },
+ {
+  "title": "Nocturne, Op. 9 No. 3",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Nocturne",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/NocturneOp.9No.3.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t008"
+ },
+ {
+  "title": "Nocturne, Op. 27 No. 2",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Nocturne",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/NocturneOp27No2.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t009"
+ },
+ {
+  "title": "Waltz in D-flat major, Op. 64 No. 1",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Waltz",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Waltz%20Op.%2064%20no.%201%20in%20D%20flat%20major.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t010"
+ },
+ {
+  "title": "Waltz in C-sharp minor, Op. 64 No. 2",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Waltz",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Waltz%20Op.%2064%20no.%202%20in%20C%20sharp%20minor.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t011"
+ },
+ {
+  "title": "Waltz in A-flat major, Op. 69 No. 1",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Waltz",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Waltz%20Op.%2069%20no.%201%20in%20A%20flat%20major.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t012"
+ },
+ {
+  "title": "Waltz in A minor, Op. 34 No. 2",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Waltz",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/WaltzOp.34No.2InAMinor.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t013"
+ },
+ {
+  "title": "Valse",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Waltz",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Valse.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t014"
+ },
+ {
+  "title": "Wiosna (Spring)",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Song transcription",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Wiosna.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t015"
+ },
+ {
+  "title": "Polonaise in A-flat major, Op. 53 (Heroic)",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Polonaise",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/PolonaiseOp.53InAFlatMajorheroic.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t016"
+ },
+ {
+  "title": "Tarantelle, Op. 43",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Dance",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/TarantelleOp.43.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t017"
+ },
+ {
+  "title": "Mazurka in A-flat major, Op. 17 No. 3",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Mazurka",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Mazurka%20Op.%2017%20no.%203%20in%20A%20flat%20major.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t018"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 1",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%201.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t019"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 5",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%205.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t020"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 6",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%206.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t021"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 7",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%207.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t022"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 9",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%209.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t023"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 15",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%2015.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t024"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 17",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%2017.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t025"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 24",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.%2024.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t026"
+ },
+ {
+  "title": "Prelude, Op. 28 No. 3",
+  "artist": "Frédéric Chopin",
+  "album": "The Musopen Collection: Chopin",
+  "genre": "Prelude",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/musopen-chopin",
+  "url": "https://archive.org/download/musopen-chopin/Prelude%20Op.%2028%20no.3.mp3",
+  "attribution": "Recording from The Musopen Collection (Internet Archive item musopen-chopin), released under CC0 1.0. No credit required; given as a courtesy.",
+  "shelf": "Piano",
+  "id": "t027"
+ },
+ {
+  "title": "Shining Ending",
+  "artist": "Soft and Furious",
+  "album": "Bae",
+  "genre": "Contemporary",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/008-Soft%20and%20Furious%20-%20Bae%20-%2006%20Shining%20Ending.mp3",
+  "attribution": "“Shining Ending” by Soft and Furious, from the album Bae. CC0 1.0, from the Free Culture Mix (Internet Archive item FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t028"
+ },
+ {
+  "title": "You're Magic",
+  "artist": "Soft and Furious",
+  "album": "Bae",
+  "genre": "Contemporary",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/009-Soft%20and%20Furious%20-%20Bae%20-%2001%20You%27re%20Magic.mp3",
+  "attribution": "“You're Magic” by Soft and Furious, from the album Bae. CC0 1.0, from the Free Culture Mix (Internet Archive item FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t029"
+ },
+ {
+  "title": "Next Time",
+  "artist": "Soft and Furious",
+  "album": "Bae",
+  "genre": "Contemporary",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/010-Soft%20and%20Furious%20-%20Bae%20-%2004%20Next%20Time.mp3",
+  "attribution": "“Next Time” by Soft and Furious, from the album Bae. CC0 1.0, from the Free Culture Mix (Internet Archive item FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t030"
+ },
+ {
+  "title": "Incredible You",
+  "artist": "Soft and Furious",
+  "album": "Bae",
+  "genre": "Contemporary",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/014-Soft%20and%20Furious%20-%20Bae%20-%2003%20Incredible%20You.mp3",
+  "attribution": "“Incredible You” by Soft and Furious, from the album Bae. CC0 1.0, from the Free Culture Mix (Internet Archive item FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t031"
+ },
+ {
+  "title": "Game On",
+  "artist": "Soft and Furious",
+  "album": "Bae",
+  "genre": "Contemporary",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/021-Soft%20and%20Furious%20-%20Bae%20-%2002%20Game%20On.mp3",
+  "attribution": "“Game On” by Soft and Furious, from the album Bae. CC0 1.0, from the Free Culture Mix (Internet Archive item FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t032"
+ },
+ {
+  "title": "Onward (ft. Tygris)",
+  "artist": "5am",
+  "album": "Onward",
+  "genre": "Contemporary",
+  "license": "CC BY",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/022-01%20-%20onward-ft-tygris.mp3",
+  "attribution": "“Onward (ft. Tygris)” by 5am. Licensed CC BY; credit the artist and link the license. From the Free Culture Mix (archive.org/details/FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t033"
+ },
+ {
+  "title": "Diva Heater",
+  "artist": "Conway Hambone",
+  "album": "RANKFIDELITY",
+  "genre": "Contemporary",
+  "license": "CC BY",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/002-ConwayHambone-11DivaHeater.mp3",
+  "attribution": "“Diva Heater” by Conway Hambone, from RANKFIDELITY. Licensed CC BY; credit the artist and link the license. From the Free Culture Mix (archive.org/details/FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t034"
+ },
+ {
+  "title": "Get It On Track",
+  "artist": "Conway Hambone",
+  "album": "RANKFIDELITY",
+  "genre": "Contemporary",
+  "license": "CC BY",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/012-ConwayHambone-01GetItOnTrack.mp3",
+  "attribution": "“Get It On Track” by Conway Hambone, from RANKFIDELITY. Licensed CC BY; credit the artist and link the license. From the Free Culture Mix (archive.org/details/FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t035"
+ },
+ {
+  "title": "Crumbling",
+  "artist": "Conway Hambone",
+  "album": "RANKFIDELITY",
+  "genre": "Contemporary",
+  "license": "CC BY",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://archive.org/details/FCMix2020-11-11",
+  "url": "https://archive.org/download/FCMix2020-11-11/017-ConwayHambone-10Crumbling.mp3",
+  "attribution": "“Crumbling” by Conway Hambone, from RANKFIDELITY. Licensed CC BY; credit the artist and link the license. From the Free Culture Mix (archive.org/details/FCMix2020-11-11).",
+  "shelf": "Free Culture Mix",
+  "id": "t036"
+ }
+];
+const $ = s => document.querySelector(s);
+const au = $("#au");
+const byId = Object.fromEntries(CATALOG.map(t => [t.id, t]));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---- saved data (liked songs, playlists). Falls back to memory if storage is blocked.
+let store = { liked: [], lists: [] };
+try { const s = JSON.parse(localStorage.getItem("lantern") || "null"); if (s) store = s; } catch {}
+const save = () => { try { localStorage.setItem("lantern", JSON.stringify(store)); } catch {} };
+const liked = id => store.liked.includes(id);
+
+// ---- player state
+let queue = [], pos = -1, shuffle = false, repeat = 0, tab = "home", sub = null, filter = "All", q = "";
+const cur = () => byId[queue[pos]];
+const fmt = s => isFinite(s) ? Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0") : "0:00";
+const hue = t => { let h = 0; for (const c of t.album + t.title) h = (h*31 + c.charCodeAt(0)) % 360; return h; };
+const cov = (t, cls = "") => `<div class="cov ${cls}" style="background:linear-gradient(135deg,hsl(${hue(t)} 45% 36%),hsl(${(hue(t)+50)%360} 50% 22%))">${esc(t.title[0])}</div>`;
+const toast = m => { const e = $("#toast"); e.textContent = m; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 1800); };
+
+function play(ids, i) {
+  queue = ids.slice(); pos = i;
+  if (shuffle) { const first = queue[pos]; queue = queue.filter(x => x !== first).sort(() => Math.random() - .5); queue.unshift(first); pos = 0; }
+  load(true);
+}
+function load(go) {
+  const t = cur(); if (!t) return;
+  au.src = t.url;
+  if (go) au.play().catch(() => toast("Could not play this track. Check your connection."));
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album });
+  }
+  paint();
+}
+function next(auto) {
+  if (!queue.length) return;
+  if (auto && repeat === 2) { au.currentTime = 0; au.play(); return; }
+  if (pos < queue.length - 1) pos++;
+  else if (repeat === 1 || !auto) pos = 0;
+  else { au.pause(); return; }
+  load(true);
+}
+function prev() { if (au.currentTime > 3) au.currentTime = 0; else { pos = Math.max(0, pos - 1); load(true); } }
+const toggle = () => { if (!cur()) return; au.paused ? au.play().catch(() => toast("Could not play this track.")) : au.pause(); };
+au.onended = () => next(true);
+au.onerror = () => { if (cur()) toast("This track failed to load. Skipping."); setTimeout(() => next(true), 900); };
+["play","pause"].forEach(e => au.addEventListener(e, paint));
+au.addEventListener("timeupdate", tick);
+au.addEventListener("loadedmetadata", tick);
+if ("mediaSession" in navigator) {
+  const m = navigator.mediaSession;
+  m.setActionHandler("play", toggle); m.setActionHandler("pause", toggle);
+  m.setActionHandler("nexttrack", () => next(false)); m.setActionHandler("previoustrack", prev);
+}
+
+// ---- screens
+function rowHtml(t, ctx, i) {
+  const on = cur() && cur().id === t.id;
+  return `<div class="row ${on ? "on" : ""}">
+    <button class="t" style="display:flex;gap:12px;align-items:center;text-align:left;min-width:0;flex:1" data-play="${ctx}|${i}">${cov(t)}<span class="t"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.license)}</small></span></button>
+    <button class="ico ${liked(t.id) ? "on" : ""}" data-like="${t.id}" aria-label="Like">${liked(t.id) ? "♥" : "♡"}</button>
+    <button class="ico" data-add="${t.id}" aria-label="Add to playlist">＋</button></div>`;
+}
+const ctxIds = c => c === "all" ? CATALOG.map(t => t.id) : c === "liked" ? store.liked : c.startsWith("pl:") ? (store.lists.find(l => l.id === c.slice(3)) || {ids: []}).ids : c.startsWith("ids:") ? c.slice(4).split(",") : [];
+
+function home() {
+  const shelves = [...new Set(CATALOG.map(t => t.shelf))];
+  const hr = new Date().getHours();
+  let h = `<h1>${hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"}</h1>`;
+  for (const s of shelves) {
+    const ids = CATALOG.filter(t => t.shelf === s).map(t => t.id);
+    h += `<h2>${s === "Piano" ? "Chopin on piano" : s}</h2><div class="shelf">` +
+      ids.map((id, i) => `<button class="card" data-play="ids:${ids.join(",")}|${i}">${cov(byId[id])}<b>${esc(byId[id].title)}</b><span class="mute">${esc(byId[id].artist)}</span></button>`).join("") + `</div>`;
+  }
+  const g = [...new Set(CATALOG.map(t => t.genre))];
+  h += `<h2>All music</h2><p class="mute">${CATALOG.length} tracks. Every one is CC0 or CC BY.</p>` +
+    CATALOG.map((t, i) => rowHtml(t, "all", i)).join("");
+  return h;
+}
+function search() {
+  const gs = ["All", ...new Set(CATALOG.map(t => t.genre))];
+  const lows = q.toLowerCase();
+  const res = CATALOG.filter(t => (filter === "All" || t.genre === filter) && (!lows || (t.title + " " + t.artist + " " + t.album + " " + t.genre).toLowerCase().includes(lows)));
+  return `<h1>Search</h1><input id="q" type="search" placeholder="Songs, artists, albums" value="${esc(q)}" autocomplete="off">` +
+    gs.map(g => `<button class="chip ${g === filter ? "on" : ""}" data-filter="${esc(g)}">${esc(g)}</button>`).join("") +
+    `<div id="results">` + resHtml(res) + `</div>`;
+}
+const resHtml = res => res.length ? res.map(t => rowHtml(t, "ids:" + res.map(x => x.id).join(","), res.indexOf(t))).join("") : `<p class="mute">Nothing matches. Try another word or genre.</p>`;
+function library() {
+  if (sub) return playlistView(sub);
+  return `<h1>Your Library</h1>
+  <button class="row" data-open="liked"><div class="cov" style="background:linear-gradient(135deg,#c2410c,#f2a33a)">♥</div><span class="t"><b>Liked Songs</b><small>${store.liked.length} songs</small></span></button>
+  ${store.lists.map(l => `<button class="row" data-open="${l.id}"><div class="cov" style="background:var(--panel2)">≡</div><span class="t"><b>${esc(l.name)}</b><small>Playlist · ${l.ids.length} songs</small></span></button>`).join("")}
+  <h2>New playlist</h2><input id="plname" type="text" placeholder="Playlist name" maxlength="60"><button class="btn" data-create>Create playlist</button>
+  ${store.lists.length ? "" : `<p class="mute">Playlists you make appear here. Use the ＋ button on any song to add it.</p>`}`;
+}
+function playlistView(id) {
+  const isL = id === "liked", l = isL ? { name: "Liked Songs", ids: store.liked } : store.lists.find(x => x.id === id);
+  if (!l) { sub = null; return library(); }
+  const ctx = isL ? "liked" : "pl:" + id;
+  return `<div class="top"><button class="ico" data-back aria-label="Back">←</button></div>
+  <div class="hdr"><div class="cov" style="background:linear-gradient(135deg,#c2410c,#f2a33a)">${isL ? "♥" : "≡"}</div><div><h1 style="margin:0">${esc(l.name)}</h1><span class="mute">${l.ids.length} songs</span></div></div>
+  <div class="acts"><button class="btn" data-playall="${ctx}">Play</button><button class="btn alt" data-shufall="${ctx}">Shuffle</button>${isL ? "" : `<button class="btn alt" data-del="${id}">Delete</button>`}</div>
+  ${l.ids.length ? l.ids.map((tid, i) => rowHtml(byId[tid], ctx, i)).join("") : `<p class="mute">Empty. Use ＋ on any song to add it here.</p>`}`;
+}
+function credits() {
+  const lic = {};
+  CATALOG.forEach(t => (lic[t.license] ||= []).push(t));
+  return `<h1>Credits and licenses</h1>
+  <p class="mute">Lantern plays only music that its owners released for anyone to use: CC0 (public domain dedication) or CC BY (credit required). Audio is streamed from the Internet Archive. Nothing is stored on a server by this app.</p>` +
+  Object.entries(lic).map(([k, ts]) => `<h2>${esc(k)} <span class="lic">${ts.length} tracks</span></h2>` +
+    ts.map(t => `<div class="credit" style="margin:0 0 8px"><b style="color:var(--fg)">${esc(t.title)}</b> · ${esc(t.artist)}<br>${esc(t.attribution)}<br><a href="${t.licenseUrl}" target="_blank" rel="noopener">License</a> · <a href="${t.source}" target="_blank" rel="noopener">Source page</a></div>`).join("")).join("");
+}
+function render() {
+  const keep = $("#view").scrollTop;
+  $("#view").innerHTML = ({home, search, library, credits})[tab]();
+  $("#view").scrollTop = keep;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+}
+
+// ---- now playing, mini player, queue, picker
+function paint() {
+  const t = cur(), m = $("#mini");
+  m.hidden = !t;
+  if (t) {
+    m.innerHTML = `<button class="t" style="display:flex;gap:10px;align-items:center;min-width:0;flex:1;text-align:left" data-nowopen>${cov(t)}<span class="t"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span></button>
+      <button class="ico ${liked(t.id) ? "on" : ""}" data-like="${t.id}" aria-label="Like">${liked(t.id) ? "♥" : "♡"}</button>
+      <button class="ico" data-toggle aria-label="Play or pause" style="color:var(--fg)">${au.paused ? "▶" : "❚❚"}</button><div class="bar"><i id="mbar"></i></div>`;
+  }
+  if (!$("#np").hidden) npHtml();
+  if (!$("#view").querySelector("#q") && !(document.activeElement && document.activeElement.tagName === "INPUT")) render();
+  tick();
+}
+function npHtml() {
+  const t = cur(); if (!t) return;
+  $("#np").innerHTML = `<div class="top"><button class="ico" data-npclose aria-label="Close">⌄</button><span class="mute">Now playing</span><button class="ico" data-queue aria-label="Queue">☰</button></div>
+  ${cov(t)}
+  <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><h3>${esc(t.title)}</h3><div class="mute">${esc(t.artist)} · ${esc(t.album)}</div></div>
+  <button class="ico ${liked(t.id) ? "on" : ""}" data-like="${t.id}" aria-label="Like">${liked(t.id) ? "♥" : "♡"}</button><button class="ico" data-add="${t.id}" aria-label="Add to playlist">＋</button></div>
+  <div class="seek"><span id="tn">0:00</span><input id="sk" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="tt">0:00</span></div>
+  <div class="ctl"><button class="ico ${shuffle ? "on" : ""}" data-shuffle aria-label="Shuffle">⤮</button><button class="ico" data-prev aria-label="Previous">⏮</button><button class="ico play" data-toggle aria-label="Play or pause">${au.paused ? "▶" : "❚❚"}</button><button class="ico" data-next aria-label="Next">⏭</button><button class="ico ${repeat ? "on" : ""}" data-repeat aria-label="Repeat">${repeat === 2 ? "⟲¹" : "⟲"}</button></div>
+  <div class="credit">${esc(t.attribution)}<br><span class="lic" style="margin:0">${esc(t.license)}</span> <a href="${t.licenseUrl}" target="_blank" rel="noopener">License</a> · <a href="${t.source}" target="_blank" rel="noopener">Source page</a></div>`;
+}
+function tick() {
+  const d = au.duration, c = au.currentTime;
+  const mb = $("#mbar"); if (mb) mb.style.width = (d ? c / d * 100 : 0) + "%";
+  const sk = $("#sk"); if (sk && !sk.dragging) { sk.value = d ? c / d * 1000 : 0; $("#tn").textContent = fmt(c); $("#tt").textContent = fmt(d); }
+}
+function queueHtml() {
+  $("#queue").innerHTML = `<div class="top"><button class="ico" data-qclose aria-label="Close">⌄</button><b>Queue</b><span></span></div>` +
+    queue.map((id, i) => `<button class="row ${i === pos ? "on" : ""}" data-jump="${i}">${cov(byId[id])}<span class="t"><b>${esc(byId[id].title)}</b><small>${i === pos ? "Playing now" : esc(byId[id].artist)}</small></span></button>`).join("");
+}
+function pickHtml(id) {
+  $("#pick").dataset.id = id;
+  $("#pick").innerHTML = `<div class="top"><button class="ico" data-pclose aria-label="Close">⌄</button><b>Add to playlist</b><span></span></div>
+  ${store.lists.map(l => `<button class="row" data-into="${l.id}"><div class="cov" style="background:var(--panel2);width:46px;height:46px;font-size:18px">≡</div><span class="t"><b>${esc(l.name)}</b><small>${l.ids.includes(id) ? "Already added" : l.ids.length + " songs"}</small></span></button>`).join("")}
+  <h2>New playlist</h2><input id="pn" type="text" placeholder="Playlist name" maxlength="60"><button class="btn" data-pnew>Create and add</button>`;
+  $("#pick").hidden = false;
+}
+
+// ---- events
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.tab) { tab = d.tab; sub = null; render(); $("#view").scrollTop = 0; }
+  else if ("play" in d) { const [c, i] = d.play.split("|"); play(ctxIds(c), +i); }
+  else if (d.like) { const i = store.liked.indexOf(d.like); i < 0 ? store.liked.unshift(d.like) : store.liked.splice(i, 1); save(); paint(); render(); }
+  else if (d.add) pickHtml(d.add);
+  else if ("pclose" in d) $("#pick").hidden = true;
+  else if (d.into) { const l = store.lists.find(x => x.id === d.into), id = $("#pick").dataset.id; if (!l.ids.includes(id)) l.ids.push(id); save(); $("#pick").hidden = true; toast("Added to " + l.name); render(); }
+  else if ("pnew" in d) { const n = $("#pn").value.trim(); if (!n) return toast("Give the playlist a name."); const l = { id: "p" + Date.now(), name: n, ids: [$("#pick").dataset.id] }; store.lists.push(l); save(); $("#pick").hidden = true; toast("Added to " + n); render(); }
+  else if ("create" in d) { const n = $("#plname").value.trim(); if (!n) return toast("Give the playlist a name."); store.lists.push({ id: "p" + Date.now(), name: n, ids: [] }); save(); render(); }
+  else if (d.open) { sub = d.open; render(); $("#view").scrollTop = 0; }
+  else if ("back" in d) { sub = null; render(); }
+  else if (d.playall) { const ids = ctxIds(d.playall); if (ids.length) play(ids, 0); }
+  else if (d.shufall) { const ids = ctxIds(d.shufall); if (ids.length) { shuffle = true; play(ids, Math.floor(Math.random() * ids.length)); } }
+  else if (d.del) { store.lists = store.lists.filter(l => l.id !== d.del); save(); sub = null; render(); toast("Playlist deleted"); }
+  else if (d.filter) { filter = d.filter; render(); }
+  else if ("nowopen" in d) { npHtml(); $("#np").hidden = false; tick(); }
+  else if ("npclose" in d) $("#np").hidden = true;
+  else if ("queue" in d) { queueHtml(); $("#queue").hidden = false; }
+  else if ("qclose" in d) $("#queue").hidden = true;
+  else if (d.jump) { pos = +d.jump; load(true); queueHtml(); }
+  else if ("toggle" in d) toggle();
+  else if ("next" in d) next(false);
+  else if ("prev" in d) prev();
+  else if ("shuffle" in d) { shuffle = !shuffle; if (shuffle && cur()) { const c = queue[pos]; queue = [c, ...queue.filter(x => x !== c).sort(() => Math.random() - .5)]; pos = 0; } npHtml(); }
+  else if ("repeat" in d) { repeat = (repeat + 1) % 3; npHtml(); toast(["Repeat off", "Repeat all", "Repeat one"][repeat]); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "q") { q = e.target.value; const lows = q.toLowerCase(); const res = CATALOG.filter(t => (filter === "All" || t.genre === filter) && (!lows || (t.title + " " + t.artist + " " + t.album + " " + t.genre).toLowerCase().includes(lows))); $("#results").innerHTML = resHtml(res); }
+  if (e.target.id === "sk") { e.target.dragging = true; $("#tn").textContent = fmt(au.duration * e.target.value / 1000); }
+});
+document.addEventListener("change", e => { if (e.target.id === "sk") { au.currentTime = au.duration * e.target.value / 1000; e.target.dragging = false; } });
+render();
+</script>
+</body>
+</html>

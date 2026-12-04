@@ -24,6 +24,11 @@ function show(name) {
     );
   });
 
+  if (name === "spotifyme") {
+    const frame = $("#spotifymeFrame");
+    if (!frame.getAttribute("src")) frame.src = "spotifyme/index.html";
+  }
+
   if (name === "music") {
     mood("excited");
   } else if (name === "navigation") {
@@ -928,6 +933,10 @@ document.addEventListener("touchend", event => {
   const currentIndex =
     screens.indexOf(active);
 
+  if (currentIndex < 0) {
+    return;
+  }
+
   const nextIndex =
     (
       currentIndex +
@@ -941,7 +950,7 @@ document.addEventListener("touchend", event => {
 
 // Shown in Settings so you can tell which build is running.
 // Change it together with CACHE_NAME in sw.js on each release.
-const APP_VERSION = "v5 · 2 Dec 2026";
+const APP_VERSION = "v6 · 4 Dec 2026";
 
 $("#version").textContent = `KUV OS ${APP_VERSION}`;
 

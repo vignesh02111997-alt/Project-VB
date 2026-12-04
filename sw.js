@@ -1,11 +1,12 @@
 // Bump this whenever the app changes so old caches are dropped.
-const CACHE_NAME = "kuv-os-v5";
+const CACHE_NAME = "kuv-os-v6";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
+  "./spotifyme/index.html",
   "./manifest.webmanifest",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
