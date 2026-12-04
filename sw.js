@@ -1,5 +1,5 @@
 // Bump this whenever the app changes so old caches are dropped.
-const CACHE_NAME = "kuv-os-v8";
+const CACHE_NAME = "kuv-os-v9";
 
 const APP_SHELL = [
   "./",

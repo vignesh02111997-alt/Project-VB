@@ -71,6 +71,17 @@ body[data-tab=tamil] #mini{display:none}
 #ytbox{aspect-ratio:16/9;max-height:38vh;margin:0 auto;background:#000;border-radius:10px;overflow:hidden}
 #ytbox iframe{width:100%;height:100%;display:block}
 textarea{width:100%;min-height:84px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:15px;margin-bottom:10px}
+.discs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px 12px;margin-top:10px}
+.dk{text-align:center;min-width:0}
+.dk b,.dk small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
+.dk small{font-size:12px;color:var(--mute);margin-top:2px}
+.disc{display:block;position:relative;width:100%;aspect-ratio:1;max-width:150px;margin:0 auto;border-radius:50%;background:var(--panel2) center/cover;box-shadow:0 0 0 4px #0c0a09,0 6px 16px rgba(0,0,0,.5)}
+.disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 3px,rgba(0,0,0,.12) 3px 4px)}
+.disc i{position:absolute;left:50%;top:50%;width:18%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:var(--bg);box-shadow:0 0 0 3px rgba(255,255,255,.15);z-index:1}
+.disc.big{width:112px;flex:none}
+.disc.spin{animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.disc.spin{animation:none}}
 .ytctl{display:flex;justify-content:center;gap:18px;align-items:center;margin:10px 0}
 </style>
 </head>
@@ -667,17 +678,29 @@ async function ytAdd(text) {
   }
   saveT(); toast(n ? n + " added" + (bad ? ", " + bad + " not a YouTube link" : "") : bad ? "That is not a YouTube link." : "Already in your list."); render();
 }
-function tamilView() {
-  const t = tamil[ytIdx];
-  return `<h1>Tamil songs</h1>
-  <p class="mute">${t ? "Now playing: " + esc(t.title) : "Songs play from YouTube inside this app. Keep this screen open while you drive."}</p>
-  <div class="ytctl"><button class="ico" data-yprev aria-label="Previous">⏮</button><button class="ico play" id="ytplay" data-ytoggle aria-label="Play or pause" style="width:60px;height:60px;background:var(--accent);color:#1b1208;font-size:24px">${ytState === 1 ? "❚❚" : "▶"}</button><button class="ico" data-ynext aria-label="Next">⏭</button></div>
-  <h2>Your list</h2>
-  ${tamil.length ? tamil.map((s, i) => `<div class="row ${i === ytIdx && !s.tracks ? "on" : ""}"><button class="t" style="text-align:left;flex:1;min-width:0" data-yplay="${i}"><b>${esc(s.title)}</b><small>${s.tracks ? "Album · " + s.tracks.length + " songs" : s.list ? "Playlist" : "Song"}</small></button><button class="ico" data-ydel="${i}" aria-label="Remove">✕</button></div>` + (s.tracks ? s.tracks.map((x, j) => `<button class="row ${i === ytIdx && j === ytTrackNo() ? "on" : ""}" style="padding-left:18px" data-ytrack="${i}|${j}"><span class="t"><b>${j + 1}. ${esc(x.title)}</b></span></button>`).join("") : "")).join("") : `<p class="mute">Your list is empty. Paste a playlist link below, or single song links, one per line. Paste a YouTube playlist link and the whole playlist loads as an album.</p>`}
-  <h2>Add songs</h2><textarea id="ytin" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/playlist?list=..."></textarea><button class="btn" data-yadd>Add to list</button>
-  <p class="mute" style="margin-top:14px">Playback uses YouTube's own player, so its ads, rules and regional limits apply. The video stays visible, and audio stops if the phone screen locks.</p>`;
+let tsub = null;
+const cover = t => "https://i.ytimg.com/vi/" + (t.tracks && t.tracks[0] ? t.tracks[0].id : t.id || "") + "/hqdefault.jpg";
+const disc = (t, i, cls = "") => `<span class="disc ${cls} ${i === ytIdx && ytState === 1 ? "spin" : ""}" style="background-image:url('${cover(t)}')"><i></i></span>`;
+function tamilCtl() {
+  return `<div class="ytctl"><button class="ico" data-yprev aria-label="Previous">⏮</button><button class="ico play" data-ytoggle aria-label="Play or pause" style="width:60px;height:60px;background:var(--accent);color:#1b1208;font-size:24px">${ytState === 1 ? "❚❚" : "▶"}</button><button class="ico" data-ynext aria-label="Next">⏭</button></div>`;
 }
-function paintT() { if (tab === "tamil") { const b = $("#ytplay"); if (b) b.textContent = ytState === 1 ? "❚❚" : "▶"; } if ("mediaSession" in navigator) navigator.mediaSession.playbackState = ytState === 1 ? "playing" : "paused"; }
+function tamilView() {
+  const now = tamil[ytIdx];
+  if (tsub !== null && tamil[tsub]) {
+    const s = tamil[tsub], tn = tsub === ytIdx ? ytTrackNo() : -1;
+    const rows = s.tracks ? s.tracks.map((x, j) => `<button class="row ${j === tn ? "on" : ""}" data-ytrack="${tsub}|${j}"><span class="t"><b>${j + 1}. ${esc(x.title)}</b></span></button>`).join("") : `<button class="row" data-yplay="${tsub}"><span class="t"><b>${esc(s.title)}</b></span></button>`;
+    return `<div class="top"><button class="ico" data-yback aria-label="Back">←</button><button class="ico" data-ydel="${tsub}" aria-label="Remove album">✕</button></div>
+    <div class="hdr">${disc(s, tsub, "big")}<div style="min-width:0"><h1 style="margin:0;font-size:22px">${esc(s.title)}</h1><span class="mute">${s.tracks ? s.tracks.length + " songs" : "Song"}</span></div></div>
+    <div class="acts"><button class="btn" data-yplay="${tsub}">Play</button></div>${tamilCtl()}${rows}`;
+  }
+  return `<h1>Tamil songs</h1>
+  <p class="mute">${now ? "Now playing: " + esc(now.title) : "Songs play from YouTube inside this app. Keep this screen open while you drive."}</p>
+  ${tamilCtl()}
+  ${tamil.length ? `<div class="discs">${tamil.map((s, i) => `<button class="dk" data-yopen="${i}">${disc(s, i)}<b>${esc(s.title)}</b><small>${s.tracks ? s.tracks.length + " songs" : "Song"}</small></button>`).join("")}</div>` : `<p class="mute">Nothing here yet. Paste a playlist link below, or single song links, one per line.</p>`}
+  <h2>Add songs</h2><textarea id="ytin" placeholder="https://www.youtube.com/playlist?list=...&#10;https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."></textarea><button class="btn" data-yadd>Add to list</button>
+  <p class="mute" style="margin-top:14px">Paste a YouTube playlist link and the whole playlist loads as an album. Playback uses YouTube's own player, so its ads, rules and regional limits apply. The video stays visible, and audio stops if the phone screen locks.</p>`;
+}
+function paintT() { if (tab === "tamil" && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render(); if ("mediaSession" in navigator) navigator.mediaSession.playbackState = ytState === 1 ? "playing" : "paused"; }
 const fmt = s => isFinite(s) ? Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0") : "0:00";
 const hue = t => { let h = 0; for (const c of t.album + t.title) h = (h*31 + c.charCodeAt(0)) % 360; return h; };
 const cov = (t, cls = "") => `<div class="cov ${cls}" style="background:linear-gradient(135deg,hsl(${hue(t)} 45% 36%),hsl(${(hue(t)+50)%360} 50% 22%))">${esc(t.title[0])}</div>`;
@@ -831,13 +854,15 @@ function pickHtml(id) {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const d = b.dataset;
-  if (d.tab) { tab = d.tab; sub = null; render(); $("#view").scrollTop = 0; }
+  if (d.tab) { tab = d.tab; sub = null; tsub = null; render(); $("#view").scrollTop = 0; }
   else if ("yprev" in d) ytPrev();
   else if ("ynext" in d) ytNext(false);
   else if ("ytoggle" in d) ytToggle();
+  else if (d.yopen) { tsub = +d.yopen; render(); $("#view").scrollTop = 0; }
+  else if ("yback" in d) { tsub = null; render(); }
   else if (d.yplay) ytPlay(+d.yplay);
   else if (d.ytrack) { const [i, j] = d.ytrack.split("|").map(Number); ytPlay(i, j); }
-  else if (d.ydel) { const i = +d.ydel; tamil.splice(i, 1); if (i === ytIdx) { ytIdx = -1; if (yt) yt.stopVideo(); ytActive = false; } else if (i < ytIdx) ytIdx--; saveT(); render(); }
+  else if (d.ydel) { const i = +d.ydel; tamil.splice(i, 1); if (i === ytIdx) { ytIdx = -1; if (yt) yt.stopVideo(); ytActive = false; } else if (i < ytIdx) ytIdx--; tsub = null; saveT(); render(); }
   else if ("yadd" in d) { const v = $("#ytin").value; if (!v.trim()) return toast("Paste a YouTube link first."); ytAdd(v); }
   else if ("play" in d) { const [c, i] = d.play.split("|"); play(ctxIds(c), +i); }
   else if (d.like) { const i = store.liked.indexOf(d.like); i < 0 ? store.liked.unshift(d.like) : store.liked.splice(i, 1); save(); paint(); render(); }
