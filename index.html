@@ -23,6 +23,7 @@
     href="icons/apple-touch-icon.png">
 
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
 
   <title>KUV OS</title>
@@ -136,20 +137,29 @@
       </div>
 
       <!-- NAVIGATION -->
-      <div class="screen" data-screen="navigation">
-        <h2>Maps</h2>
+      <div class="screen navscreen" data-screen="navigation">
+        <div id="navMap"></div>
 
-        <div class="map-card">
-          <iframe
-            id="mapFrame"
-            title="Map"
-            loading="lazy"
-            src="https://www.openstreetmap.org/export/embed.html?bbox=80.20,13.00,80.34,13.14&amp;layer=mapnik"></iframe>
+        <div id="navBanner" class="navbanner" hidden>
+          <span id="navArrow">↑</span>
+          <div>
+            <strong id="navDist">--</strong>
+            <span id="navText">Follow the route</span>
+          </div>
         </div>
 
-        <div class="row">
-          <button id="gpsMap">Start GPS</button>
-          <button id="maps">Open in Apple Maps</button>
+        <div id="navPanel" class="navpanel">
+          <div id="navSearch" class="navsearch">
+            <input id="navQuery" type="search" placeholder="Where to?" autocomplete="off">
+            <button id="navGo">Search</button>
+          </div>
+          <div id="navResults" class="navresults"></div>
+          <p id="navMsg" class="navmsg">Search for a place to start navigating</p>
+          <p id="navTrip" class="navtrip"></p>
+          <div class="navbtns">
+            <button id="navRecenter" hidden>Recenter</button>
+            <button id="navEnd">End route</button>
+          </div>
         </div>
       </div>
 
@@ -284,6 +294,8 @@
     <button id="closeHelp">Close</button>
   </dialog>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
+  <script src="nav.js"></script>
 </body>
 </html>

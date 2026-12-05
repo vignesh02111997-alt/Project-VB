@@ -24,6 +24,10 @@ function show(name) {
     );
   });
 
+  if (name === "navigation" && window.navShow) {
+    navShow();
+  }
+
   if (name === "spotifyme") {
     const frame = $("#spotifymeFrame");
     if (!frame.getAttribute("src")) frame.src = "spotifyme/index.html";
@@ -124,33 +128,6 @@ function distanceMeters(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-let lastMapCenter = null;
-
-function updateEmbeddedMap(latitude, longitude) {
-  // Reloading the iframe on every GPS fix makes the map flash,
-  // so only refresh it after moving ~50 m.
-  if (
-    lastMapCenter &&
-    distanceMeters(lastMapCenter, { latitude, longitude }) < 50
-  ) {
-    return;
-  }
-
-  lastMapCenter = { latitude, longitude };
-
-  const delta = 0.01;
-
-  const left = longitude - delta;
-  const right = longitude + delta;
-  const top = latitude + delta;
-  const bottom = latitude - delta;
-
-  $("#mapFrame").src =
-    "https://www.openstreetmap.org/export/embed.html" +
-    `?bbox=${left},${bottom},${right},${top}` +
-    `&layer=mapnik&marker=${latitude},${longitude}`;
-}
-
 function updateGPS(position) {
   const coords = position.coords;
 
@@ -164,10 +141,9 @@ function updateGPS(position) {
   $("#accuracy").textContent =
     `${Math.round(coords.accuracy)}m`;
 
-  updateEmbeddedMap(
-    coords.latitude,
-    coords.longitude
-  );
+  if (window.navUpdate) {
+    navUpdate(coords);
+  }
 
   // coords.speed is null when the device can't report it
   // (and `null >= 0` is true in JS), so check the type.
@@ -842,21 +818,6 @@ $("#saavn").onclick = () => {
 };
 
 $("#gps").onclick = startGPS;
-$("#gpsMap").onclick = startGPS;
-
-$("#maps").onclick = () => {
-  if (!lastPosition) {
-    alert("Start GPS first");
-    return;
-  }
-
-  const coords = lastPosition.coords;
-
-  window.open(
-    `https://maps.apple.com/?ll=${coords.latitude},${coords.longitude}`,
-    "_blank"
-  );
-};
 
 setInterval(updateClock, 1000);
 updateClock();
@@ -950,7 +911,7 @@ document.addEventListener("touchend", event => {
 
 // Shown in Settings so you can tell which build is running.
 // Change it together with CACHE_NAME in sw.js on each release.
-const APP_VERSION = "v9 · 4 Dec 2026";
+const APP_VERSION = "v10 · 5 Dec 2026";
 
 $("#version").textContent = `KUV OS ${APP_VERSION}`;
 

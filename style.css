@@ -780,3 +780,83 @@ dialog::backdrop {
 .bottom-nav small {
   white-space: nowrap;
 }
+
+/* ---------- In-app navigation ---------- */
+.screen.navscreen {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+#navMap {
+  position: absolute;
+  inset: 0;
+  background: #101b20;
+}
+
+.navbanner {
+  position: absolute;
+  z-index: 500;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #071017ee;
+  border: 1px solid #ffffff25;
+}
+
+.navbanner[hidden] { display: none; }
+
+.navbanner #navArrow { font-size: 40px; line-height: 1; }
+.navbanner strong { display: block; font-size: 24px; }
+.navbanner span#navText { color: #c7dce1; font-size: 15px; }
+
+.navpanel {
+  position: absolute;
+  z-index: 500;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  max-height: 60%;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 16px;
+  background: #071017ee;
+  border: 1px solid #ffffff25;
+}
+
+.navsearch { display: flex; gap: 8px; }
+.navsearch[hidden] { display: none; }
+
+.navsearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #ffffff30;
+  background: #101b20;
+  color: inherit;
+  font-size: 16px;
+}
+
+.navresults button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.navmsg { margin: 8px 2px 2px; color: #a9c2c8; font-size: 13px; }
+.navtrip { margin: 4px 2px; font-weight: 600; }
+.navtrip:empty { display: none; }
+.navbtns { display: flex; gap: 8px; margin-top: 6px; }
+.navbtns[hidden], .navbtns button[hidden] { display: none; }
+#navEnd { display: none; }
+.navpanel.active #navEnd { display: block; }
+.leaflet-container { font: inherit; }
