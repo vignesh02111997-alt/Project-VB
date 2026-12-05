@@ -616,12 +616,33 @@ function ytMake() {
       onError: () => { toast("YouTube would not play this one. Skipping."); setTimeout(() => ytNext(true), 900); }
     } });
 }
+const prefs = () => { let l = "ta", r = "IN"; try { l = localStorage.getItem("kuv-lang") || l; r = localStorage.getItem("kuv-region") || r; } catch {} return { lang: l, region: r }; };
+let recents = []; try { recents = JSON.parse(localStorage.getItem("lantern-recent") || "[]"); } catch {}
+function addRecent(q) { recents = [q, ...recents.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 8); try { localStorage.setItem("lantern-recent", JSON.stringify(recents)); } catch {} }
+// Suggestions while typing: YouTube's own suggestion list, in the chosen language and region.
+let sugTimer = 0, sugSeq = 0;
+function showSug(list, label) {
+  const box = $("#ysug"); if (!box) return;
+  box.innerHTML = list.map(x => `<button class="row" data-ysug="${esc(x)}" style="padding:10px 4px"><span class="t"><b style="font-weight:500">${label ? "↺ " : "⌕ "}${esc(x)}</b></span></button>`).join("");
+}
+function suggest(q) {
+  clearTimeout(sugTimer); q = q.trim();
+  if (!q) return showSug(recents, true);
+  sugTimer = setTimeout(() => {
+    const seq = ++sugSeq, { lang, region } = prefs(), cb = "__ys" + seq;
+    const sc = document.createElement("script");
+    const done = () => { sc.remove(); delete window[cb]; };
+    window[cb] = d => { if (seq === sugSeq) { try { showSug(d[1].map(x => x[0]).slice(0, 8)); } catch {} } done(); };
+    sc.src = `https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=${lang}&gl=${region.toLowerCase()}&q=${encodeURIComponent(q)}&callback=${cb}`;
+    sc.onerror = done; document.head.appendChild(sc);
+  }, 200);
+}
 const decode = h => { const e = document.createElement("textarea"); e.innerHTML = h; return e.value; };
 async function ytSearch(q) {
   q = q.trim(); if (!q) return;
-  srch = { q, items: [], busy: true, msg: "Searching…" }; render();
+  addRecent(q); srch = { q, items: [], busy: true, msg: "Searching…" }; render();
   try {
-    const r = await fetch("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=20&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(ytKey));
+    const r = await fetch("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=20&regionCode=" + prefs().region + "&relevanceLanguage=" + prefs().lang + "&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(ytKey));
     const d = await r.json();
     if (d.error) {
       const why = (d.error.errors && d.error.errors[0] && d.error.errors[0].reason) || d.error.status || "";
@@ -641,7 +662,7 @@ async function ytSearch(q) {
   srch.busy = false; render();
 }
 function searchHtml() {
-  const box = `<form id="ysf" style="display:flex;gap:8px;margin-bottom:12px"><input id="ysq" type="search" placeholder="Search YouTube" value="${esc(srch.q)}" style="margin:0" autocomplete="off"><button class="btn" type="submit" data-ysearch>Search</button></form>`;
+  const box = `<form id="ysf" style="display:flex;gap:8px;margin-bottom:12px"><input id="ysq" type="search" placeholder="Search YouTube" value="${esc(srch.q)}" style="margin:0" autocomplete="off"><button class="btn" type="submit" data-ysearch>Search</button></form><div id="ysug" style="margin:-4px 0 10px"></div>`;
   const setup = `<details ${ytKey ? "" : "open"} style="margin-bottom:12px"><summary class="mute" style="cursor:pointer">Search setup ${ytKey ? "(key saved)" : "(needed once)"}</summary>
     <p class="mute" style="line-height:1.5">Search uses YouTube's free search service, which needs your own key. In Google Cloud Console: create a project, turn on "YouTube Data API v3", then create an API key. Restrict it to this site address. Paste it here. Free use covers about 100 searches a day.</p>
     <input id="ykey" type="text" placeholder="API key" value="${esc(ytKey)}" autocomplete="off" autocapitalize="off"><button class="btn alt" data-ykeysave>Save key</button></details>`;
@@ -898,6 +919,7 @@ document.addEventListener("click", e => {
   else if ("yprev" in d) ytPrev();
   else if ("ynext" in d) ytNext(false);
   else if ("ytoggle" in d) ytToggle();
+  else if (d.ysug !== undefined) { $("#ysq").value = d.ysug; $("#ysug").innerHTML = ""; if (!ytKey) return toast("Add your YouTube key in Search setup first."); ytSearch(d.ysug); }
   else if (d.ysr !== undefined) { ytPlay(-2, +d.ysr); }
   else if (d.ysave !== undefined) { const x = srch.items[+d.ysave]; if (!tamil.some(t => t.id === x.id)) { tamil.push({ id: x.id, title: x.title }); saveT(); toast("Saved to your list"); render(); } else toast("Already in your list."); }
   else if ("yclear" in d) { srch = { q: "", items: [], busy: false, msg: "" }; render(); }
@@ -933,7 +955,9 @@ document.addEventListener("click", e => {
   else if ("repeat" in d) { repeat = (repeat + 1) % 3; npHtml(); toast(["Repeat off", "Repeat all", "Repeat one"][repeat]); }
 });
 document.addEventListener("submit", e => { if (e.target.id === "ysf") { e.preventDefault(); if (!ytKey) return toast("Add your YouTube key in Search setup first."); ytSearch($("#ysq").value); } });
+document.addEventListener("focusin", e => { if (e.target.id === "ysq") suggest(e.target.value); });
 document.addEventListener("input", e => {
+  if (e.target.id === "ysq") suggest(e.target.value);
   if (e.target.id === "q") { q = e.target.value; const lows = q.toLowerCase(); const res = CATALOG.filter(t => (filter === "All" || t.genre === filter) && (!lows || (t.title + " " + t.artist + " " + t.album + " " + t.genre).toLowerCase().includes(lows))); $("#results").innerHTML = resHtml(res); }
   if (e.target.id === "sk") { e.target.dragging = true; $("#tn").textContent = fmt(au.duration * e.target.value / 1000); }
 });

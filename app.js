@@ -236,6 +236,12 @@ $("#closeHelp").onclick = () => {
   $("#help").close();
 };
 
+// Language and region (shared with the nav search and spotifyme).
+$("#prefLang").value = localStorage.getItem("kuv-lang") || "ta";
+$("#prefRegion").value = localStorage.getItem("kuv-region") || "IN";
+$("#prefLang").onchange = e => localStorage.setItem("kuv-lang", e.target.value);
+$("#prefRegion").onchange = e => localStorage.setItem("kuv-region", e.target.value);
+
 $("#speech").checked =
   state.speech !== false;
 
@@ -988,7 +994,7 @@ audio.addEventListener("pause", () => {
 
 // Shown in Settings so you can tell which build is running.
 // Change it together with CACHE_NAME in sw.js on each release.
-const APP_VERSION = "v13 · 5 Dec 2026";
+const APP_VERSION = "v14 · 5 Dec 2026";
 
 $("#version").textContent = `KUV OS ${APP_VERSION}`;
 

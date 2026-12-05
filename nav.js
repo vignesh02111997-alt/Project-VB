@@ -7,6 +7,7 @@
   let route = null, steps = [], stepIdx = 0, dest = null;
   let follow = true, offCount = 0, lastReroute = 0, spoken = {}, started = false;
   const $n = s => document.querySelector(s);
+  const pref = () => ({ lang: localStorage.getItem("kuv-lang") || "ta", region: (localStorage.getItem("kuv-region") || "IN") });
   const hav = (a, b) => distanceMeters(
     { latitude: a[0], longitude: a[1] }, { latitude: b[0], longitude: b[1] });
 
@@ -59,7 +60,8 @@
     if (!q) return;
     msg("Searching…");
     const list = $n("#navResults"); list.innerHTML = "";
-    let url = NOMINATIM + "?format=jsonv2&limit=6&q=" + encodeURIComponent(q);
+    const { lang, region } = pref();
+    let url = NOMINATIM + "?format=jsonv2&limit=6&countrycodes=" + region.toLowerCase() + "&accept-language=" + lang + ",en&q=" + encodeURIComponent(q);
     if (lastPosition) {
       const { latitude: la, longitude: lo } = lastPosition.coords;
       url += `&viewbox=${lo - 1},${la + 1},${lo + 1},${la - 1}`;
@@ -138,7 +140,41 @@
 
   window.navShow = () => { init(); if (!lastPosition && !started) { started = true; startGPS(); } };
   window.navUpdate = c => { if (!map) return; place(c, false); progress(c); };
+  // Suggestions while typing (Photon, built for search-as-you-type), nearest and same-country first.
+  let sugTimer = 0, sugSeq = 0;
+  function suggest() {
+    const q = $n("#navQuery").value.trim(), box = $n("#navResults");
+    clearTimeout(sugTimer);
+    if (q.length < 3) { if (!dest) box.innerHTML = ""; return; }
+    sugTimer = setTimeout(async () => {
+      const seq = ++sugSeq, { region } = pref();
+      let url = "https://photon.komoot.io/api/?limit=10&lang=en&q=" + encodeURIComponent(q);
+      if (lastPosition) url += `&lat=${lastPosition.coords.latitude}&lon=${lastPosition.coords.longitude}&location_bias_scale=0.4`;
+      try {
+        const d = await (await fetch(url)).json();
+        if (seq !== sugSeq) return;
+        const items = (d.features || []).map(f => {
+          const p = f.properties, [lon, lat] = f.geometry.coordinates;
+          const sub = [p.street, p.district, p.city || p.county, p.state].filter(Boolean).join(", ");
+          return { lat, lon, name: p.name || p.street || q, sub, home: (p.countrycode || "").toUpperCase() === region,
+            d: lastPosition ? hav([lastPosition.coords.latitude, lastPosition.coords.longitude], [lat, lon]) : 0 };
+        }).sort((a, b) => (b.home - a.home) || (a.d - b.d)).slice(0, 6);
+        box.innerHTML = "";
+        items.forEach(it => {
+          const b = document.createElement("button");
+          b.innerHTML = "";
+          const t = document.createElement("span"); t.textContent = it.name;
+          const s = document.createElement("small"); s.textContent = it.sub + (it.d ? " · " + fmtDist(it.d) : "");
+          b.append(t, s);
+          b.onclick = () => { box.innerHTML = ""; $n("#navQuery").value = it.name; go({ lat: it.lat, lon: it.lon, name: it.name }); };
+          box.appendChild(b);
+        });
+      } catch {}
+    }, 300);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    $n("#navQuery").oninput = suggest;
     $n("#navGo").onclick = search;
     $n("#navQuery").onkeydown = e => { if (e.key === "Enter") search(); };
     $n("#navEnd").onclick = () => end();
