@@ -624,8 +624,15 @@ async function ytSearch(q) {
     const r = await fetch("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=20&q=" + encodeURIComponent(q) + "&key=" + encodeURIComponent(ytKey));
     const d = await r.json();
     if (d.error) {
-      const why = (d.error.errors && d.error.errors[0] && d.error.errors[0].reason) || "";
-      srch.msg = why === "quotaExceeded" ? "Today's free YouTube search limit is used up. It resets daily." : /keyInvalid|badRequest|forbidden|ipRefererBlocked/.test(why) || r.status === 400 || r.status === 403 ? "YouTube rejected the search key. Check it in Search setup below." : "Search failed.";
+      const why = (d.error.errors && d.error.errors[0] && d.error.errors[0].reason) || d.error.status || "";
+      const detail = (d.error.message || "").replace(/<[^>]+>/g, "").slice(0, 220);
+      const hint = why === "quotaExceeded" ? "Today's free YouTube search limit is used up. It resets daily."
+        : /accessNotConfigured|SERVICE_DISABLED/.test(why + detail) ? "Turn on \"YouTube Data API v3\" for this key's project in Google Cloud (APIs and Services, Library)."
+        : /referer|referrer/i.test(why + detail) ? "The key is restricted to other web addresses. Add this site's address to the key's allowed websites, or remove the restriction."
+        : /API_KEY_INVALID|keyInvalid/.test(why + detail) ? "The key is not valid. Copy it again with no spaces."
+        : /API_KEY_SERVICE_BLOCKED|blocked/i.test(why + detail) ? "The key is restricted to other services. Allow YouTube Data API v3 on the key."
+        : "";
+      srch.msg = (hint ? hint + " " : "") + "Google said: " + (detail || why || "error " + r.status);
     } else {
       srch.items = (d.items || []).map(v => ({ id: v.id.videoId, title: decode(v.snippet.title), channel: decode(v.snippet.channelTitle) }));
       srch.msg = srch.items.length ? "" : "No results. Try other words.";
@@ -894,7 +901,7 @@ document.addEventListener("click", e => {
   else if (d.ysr !== undefined) { ytPlay(-2, +d.ysr); }
   else if (d.ysave !== undefined) { const x = srch.items[+d.ysave]; if (!tamil.some(t => t.id === x.id)) { tamil.push({ id: x.id, title: x.title }); saveT(); toast("Saved to your list"); render(); } else toast("Already in your list."); }
   else if ("yclear" in d) { srch = { q: "", items: [], busy: false, msg: "" }; render(); }
-  else if ("ykeysave" in d) { ytKey = $("#ykey").value.trim(); try { localStorage.setItem("lantern-ytkey", ytKey); } catch {} toast(ytKey ? "Key saved" : "Key removed"); render(); }
+  else if ("ykeysave" in d) { ytKey = $("#ykey").value.replace(/\s+/g, ""); try { localStorage.setItem("lantern-ytkey", ytKey); } catch {} toast(ytKey ? "Key saved" : "Key removed"); render(); }
   else if (d.yopen) { tsub = +d.yopen; render(); $("#view").scrollTop = 0; }
   else if ("yback" in d) { tsub = null; render(); }
   else if (d.yplay) ytPlay(+d.yplay);
