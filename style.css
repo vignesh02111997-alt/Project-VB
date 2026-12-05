@@ -996,3 +996,13 @@ dialog::backdrop {
 }
 
 .bot .milo { width: clamp(130px, 38vh, 200px); height: clamp(130px, 38vh, 200px); }
+
+/* Home: corners sit directly on the background; the top-bar clock is hidden here */
+.corner,
+.corner:active {
+  background: none;
+  border-radius: 0;
+}
+
+.corner:active { opacity: .7; }
+body[data-active="home"] #clock { visibility: hidden; }

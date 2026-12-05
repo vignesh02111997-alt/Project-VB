@@ -995,7 +995,7 @@ audio.addEventListener("pause", () => {
 
 // Shown in Settings so you can tell which build is running.
 // Change it together with CACHE_NAME in sw.js on each release.
-const APP_VERSION = "v15 · 5 Dec 2026";
+const APP_VERSION = "v16 · 5 Dec 2026";
 
 $("#version").textContent = `KUV OS ${APP_VERSION}`;
 
