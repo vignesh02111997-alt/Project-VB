@@ -42,31 +42,43 @@
     <section id="viewport">
       <!-- HOME -->
       <div class="screen" data-screen="home">
-        <div class="hero">
-          <button
-            id="milo"
-            class="milo happy"
-            aria-label="Talk to Milo">
-
-            <div class="face">
-              <i></i>
-              <i></i>
-              <span>◡</span>
-            </div>
+        <div id="bot" class="bot">
+          <button id="cTime" class="corner tl" aria-label="Time, tap to switch 12 or 24 hour">
+            <b id="hTime">--:--</b><small id="hAmPm"></small>
           </button>
 
-          <div class="hero-copy">
-            <h1 id="greeting">Good day, driver</h1>
-            <p id="status">
-              Ready for the road · GPS waiting
-            </p>
+          <button id="cDate" class="corner tr" aria-label="Date, tap to hear it">
+            <b id="hDay">Day</b><small id="hDate">--</small>
+          </button>
 
-            <div class="quick">
-              <button data-go="music">Music</button>
-              <button data-go="navigation">Maps</button>
-              <button data-go="drive">Drive</button>
-              <button data-go="spotifyme">spotifyme</button>
-            </div>
+          <button id="cWx" class="corner bl" aria-label="Weather, tap to switch °C or °F">
+            <span class="wxline"><i id="hWxIcon">☁</i><b id="hTemp">--°</b></span>
+            <small id="hWx">Weather</small>
+          </button>
+
+          <button id="cSpeed" class="corner br" aria-label="Speed, tap to open Drive">
+            <span class="wxline"><b id="hSpeed">0</b></span>
+            <small>km/h</small>
+          </button>
+
+          <div class="center">
+            <button
+              id="milo"
+              class="milo happy"
+              aria-label="Talk to Milo">
+
+              <div class="face">
+                <i></i>
+                <i></i>
+                <span>◡</span>
+              </div>
+            </button>
+
+            <span id="zzz" class="zzz" hidden>z z z</span>
+            <p id="botSay" class="botsay"></p>
+            <h1 id="greeting">Good day</h1>
+            <button id="nameHint" class="hint" hidden>Tap to add your name in Settings</button>
+            <p id="status" hidden>Ready for the road · GPS waiting</p>
           </div>
         </div>
       </div>
@@ -263,6 +275,11 @@
             </select>
           </label>
 
+          <label>
+            <span>Your name</span>
+            <input id="userName" type="text" maxlength="24" placeholder="Name" autocomplete="off">
+          </label>
+
           <button id="update">Check for updates</button>
           <button id="reset">Reset app data and saved songs</button>
 
@@ -322,5 +339,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
   <script src="nav.js"></script>
+  <script src="home.js"></script>
 </body>
 </html>

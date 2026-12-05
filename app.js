@@ -86,7 +86,7 @@ function reactToMilo() {
     moods[Math.floor(Math.random() * moods.length)];
 
   mood(selected);
-  speak("Hello driver");
+  speak(localStorage.getItem("kuv-name") ? "Hello " + localStorage.getItem("kuv-name") : "Hello");
 
   setTimeout(() => {
     mood("happy");
@@ -101,15 +101,6 @@ function updateClock() {
       hour: "2-digit",
       minute: "2-digit"
     });
-
-  const hour = date.getHours();
-
-  $("#greeting").textContent =
-    `${hour < 12
-      ? "Good morning"
-      : hour < 18
-        ? "Good afternoon"
-        : "Good evening"}, driver`;
 }
 
 function distanceMeters(a, b) {
@@ -154,6 +145,10 @@ function updateGPS(position) {
 
   $("#speed").textContent =
     hasSpeed ? Math.round(coords.speed * 3.6) : 0;
+
+  if (window.homeSpeed) {
+    homeSpeed(hasSpeed ? Math.round(coords.speed * 3.6) : 0);
+  }
 
   // Distance: real distance between consecutive fixes,
   // ignoring movement smaller than the GPS accuracy (jitter).
@@ -234,6 +229,12 @@ $("#installHelp").onclick = () => {
 
 $("#closeHelp").onclick = () => {
   $("#help").close();
+};
+
+$("#userName").value = localStorage.getItem("kuv-name") || "";
+$("#userName").oninput = e => {
+  localStorage.setItem("kuv-name", e.target.value.trim());
+  if (window.homeTick) homeTick();
 };
 
 // Language and region (shared with the nav search and spotifyme).
@@ -994,7 +995,7 @@ audio.addEventListener("pause", () => {
 
 // Shown in Settings so you can tell which build is running.
 // Change it together with CACHE_NAME in sw.js on each release.
-const APP_VERSION = "v14 · 5 Dec 2026";
+const APP_VERSION = "v15 · 5 Dec 2026";
 
 $("#version").textContent = `KUV OS ${APP_VERSION}`;
 
