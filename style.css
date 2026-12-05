@@ -860,3 +860,18 @@ dialog::backdrop {
 #navEnd { display: none; }
 .navpanel.active #navEnd { display: block; }
 .leaflet-container { font: inherit; }
+
+/* ---------- Bass visualizer on the album art ---------- */
+.album {
+  position: relative;
+  overflow: hidden;
+  transform: scale(var(--bass, 1));
+  box-shadow: 0 0 calc(var(--glow, 0) * 26px) #27c8c0aa;
+}
+
+.album #viz {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

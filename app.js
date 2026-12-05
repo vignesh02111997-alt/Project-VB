@@ -907,11 +907,88 @@ document.addEventListener("touchend", event => {
   show(screens[nextIndex]);
 });
 
+/* ---------- Bass visualizer ---------- */
+// Reads the playing song's sound with the Web Audio analyser and
+// makes the album art pulse with the bass, with bars along the bottom.
+let vizCtx = null, analyser = null, vizData = null, vizRaf = 0, smoothBass = 0;
+
+function setupViz() {
+  if (vizCtx) {
+    if (vizCtx.state === "suspended") vizCtx.resume();
+    return;
+  }
+
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+
+  try {
+    vizCtx = new AC();
+    const source = vizCtx.createMediaElementSource(audio);
+    analyser = vizCtx.createAnalyser();
+    analyser.fftSize = 128;
+    analyser.smoothingTimeConstant = 0.75;
+    vizData = new Uint8Array(analyser.frequencyBinCount);
+    source.connect(analyser);
+    analyser.connect(vizCtx.destination);
+  } catch {
+    vizCtx = null;
+    analyser = null;
+  }
+}
+
+function drawViz() {
+  vizRaf = requestAnimationFrame(drawViz);
+
+  if (!analyser || audio.paused || document.body.dataset.active !== "music") {
+    return;
+  }
+
+  analyser.getByteFrequencyData(vizData);
+
+  // Bass = the lowest few bins (roughly 0-350 Hz).
+  let bass = 0;
+  for (let i = 0; i < 5; i++) bass += vizData[i];
+  bass = bass / 5 / 255;
+
+  smoothBass += (bass - smoothBass) * 0.4;
+
+  const album = $("#albumArt");
+  album.style.setProperty("--bass", (1 + smoothBass * 0.12).toFixed(3));
+  album.style.setProperty("--glow", smoothBass.toFixed(3));
+
+  const canvas = $("#viz");
+  const g = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height, bars = 16;
+  const bw = w / bars;
+
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = "#ffffffcc";
+
+  for (let i = 0; i < bars; i++) {
+    const v = vizData[i * 2] / 255;
+    const bh = Math.max(3, v * h * 0.55);
+    g.fillRect(i * bw + 3, h - bh, bw - 6, bh);
+  }
+}
+
+audio.addEventListener("play", () => {
+  setupViz();
+  if (!vizRaf) drawViz();
+});
+
+audio.addEventListener("pause", () => {
+  const album = $("#albumArt");
+  album.style.setProperty("--bass", "1");
+  album.style.setProperty("--glow", "0");
+  const g = $("#viz").getContext("2d");
+  g.clearRect(0, 0, 168, 168);
+});
+
 /* ---------- Updates ---------- */
 
 // Shown in Settings so you can tell which build is running.
 // Change it together with CACHE_NAME in sw.js on each release.
-const APP_VERSION = "v10 · 5 Dec 2026";
+const APP_VERSION = "v11 · 5 Dec 2026";
 
 $("#version").textContent = `KUV OS ${APP_VERSION}`;
 
